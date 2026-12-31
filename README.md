@@ -1,8 +1,8 @@
 # `agent-tool-google`
 
-One front door to Google's tools: each Google product has one interface, and a setting picks the tool behind it.
+Instructions for agents that use Google Workspace through Google's own command-line tool, and small functions for programs that run without an agent.
 
-No Google command exists yet. This is the starting point.
+This is the starting point. Neither exists yet.
 
 Source packet: `https://github.com/nathanvale/agent-tool-google`
 
@@ -17,7 +17,6 @@ mise run setup
 ```
 
 Setup installs the pinned tools and packages. It signs in to nothing.
-Run other tools through mise, as in `mise exec -- gog --version`.
 
 Contributors: `mise exec -- bun run start --help` lists the commands; run `mise exec -- bun run check` before you push.
 

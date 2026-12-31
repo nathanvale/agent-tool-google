@@ -1,6 +1,3 @@
-[tools]
-"github:openclaw/gogcli" = "0.48.1"
-
 [tasks.setup]
 description = "Install the pinned tools and this repository's packages"
 run = '''
