@@ -1,4 +1,5 @@
-# Copy this file to ~/.config/agent-tool-google/account.toml and change the values.
+# Copy this file to account.toml in your settings folder and change the values.
+# The folder is ~/.config/agent-tool-google, unless you chose another.
 
 # The Google account both tools must be signed in to.
 address = "you@example.com"

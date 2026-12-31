@@ -6,7 +6,9 @@ For the account's owner, with an agent beside them. Do only the step the check n
 
 ## Which account
 
-Copy `account.example.toml` to `~/.config/agent-tool-google/account.toml` and fill in the address, and the client name that `gog` uses. If agents on this computer start `gog` through a script of its own, name that script in `gog_program`. The check compares logins with the address and never prints it.
+Your settings folder is `~/.config/agent-tool-google`, or `agent-tool-google` inside `XDG_CONFIG_HOME` when that is set. To use another folder, set `AGENT_TOOL_GOOGLE_CONFIG_HOME` to its full path.
+
+Copy `account.example.toml` to `account.toml` in your settings folder and fill in the address, and the client name that `gog` uses. If agents on this computer start `gog` through a script of its own, name that script in `gog_program`. The check compares logins with the address and never prints it.
 
 ## gwscli, Google's own tool
 

@@ -268,7 +268,7 @@ describe("each tool gives one of four answers", () => {
 
   test("a missing or wrong account.toml stops both tools", async () => {
     const stoppedLine = (tool: Tool) =>
-      `${tool}: stopped. account.toml is missing, or a value in it is wrong. See skills/google/SETUP.md. ${showOwner}`;
+      `${tool}: stopped. account.toml is missing from your settings folder, or a value in it is wrong. See skills/google/SETUP.md. ${showOwner}`;
     for (const text of [
       undefined,
       "address = ",
@@ -309,6 +309,71 @@ test("a gog that works only through a script works when account.toml names the s
   expect(await check(computer, "gog")).toEqual(
     works(`gog 0.48.1: works for mail. ${gogNote}`),
   );
+});
+
+describe("the settings folder", () => {
+  const right = `address = "${address}"\ngog_client = "personal"\n`;
+  const wrong = `address = "other@example.com"\ngog_client = "personal"\n`;
+  const checkIn = async (
+    accounts: Readonly<Record<string, string>>,
+    variables: (home: string) => Readonly<Record<string, string>>,
+  ) => {
+    const computer = newComputer();
+    computer.install("gwscli");
+    rmSync(computer.accountFile);
+    for (const [folder, text] of Object.entries(accounts))
+      computer.account(text, join(computer.home, folder, "account.toml"));
+    const environment = {
+      ...computer.environment,
+      ...variables(computer.home),
+    };
+    return await check({ ...computer, environment }, "gwscli");
+  };
+  const standard = ".config/agent-tool-google";
+
+  test("is in ~/.config when XDG_CONFIG_HOME is unset, empty or relative", async () => {
+    for (const variables of [
+      {},
+      { XDG_CONFIG_HOME: "", AGENT_TOOL_GOOGLE_CONFIG_HOME: "" },
+      { XDG_CONFIG_HOME: "xdg" },
+    ])
+      expect(await checkIn({ [standard]: right }, () => variables)).toEqual(
+        works(gwscliWorks),
+      );
+  });
+
+  test("is in XDG_CONFIG_HOME when that is set", async () => {
+    expect(
+      await checkIn(
+        { [standard]: wrong, "xdg/agent-tool-google": right },
+        (home) => ({ XDG_CONFIG_HOME: join(home, "xdg") }),
+      ),
+    ).toEqual(works(gwscliWorks));
+  });
+
+  test("is AGENT_TOOL_GOOGLE_CONFIG_HOME itself when that is set, whatever the others say", async () => {
+    expect(
+      await checkIn(
+        { [standard]: wrong, "xdg/agent-tool-google": wrong, chosen: right },
+        (home) => ({
+          XDG_CONFIG_HOME: join(home, "xdg"),
+          AGENT_TOOL_GOOGLE_CONFIG_HOME: join(home, "chosen"),
+        }),
+      ),
+    ).toEqual(works(gwscliWorks));
+  });
+
+  test("refuses a relative AGENT_TOOL_GOOGLE_CONFIG_HOME, with one cause and one repair", async () => {
+    expect(
+      await checkIn({ [standard]: right }, () => ({
+        AGENT_TOOL_GOOGLE_CONFIG_HOME: "chosen",
+      })),
+    ).toEqual({
+      exitCode: 4,
+      printed:
+        "agent-tool-google: AGENT_TOOL_GOOGLE_CONFIG_HOME is not a full path. [SCHEMA_INVALID_INPUT]\nRepair: Set AGENT_TOOL_GOOGLE_CONFIG_HOME to the full path of your settings folder, or unset it, then run mise run google:check again.\n",
+    });
+  });
 });
 
 test("nothing a program prints, no address and no token reaches the output", async () => {

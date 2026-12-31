@@ -6,7 +6,6 @@ export type RunProgram = (request: ProgramRequest) => Promise<ProgramResult>;
 
 export type Computer = {
   readonly environment: Readonly<Record<string, string | undefined>>;
-  readonly accountFile: string;
   readonly timeLimitMilliseconds: number;
 };
 
@@ -35,7 +34,7 @@ const tokenVariables = new Set(["GWSCLI_OAUTH_TOKEN", "GOG_ACCESS_TOKEN"]);
 
 const stopped = (cause: string): Answer => ({ kind: "stopped", cause });
 export const accountAnswer = stopped(
-  "account.toml is missing, or a value in it is wrong. See skills/google/SETUP.md",
+  "account.toml is missing from your settings folder, or a value in it is wrong. See skills/google/SETUP.md",
 );
 
 export function programPath(name: string, computer: Computer): string | null {

@@ -6,7 +6,7 @@ import {
   stationDefaults,
   unchangedEffects,
 } from "agent-cli-kernel";
-import { readAccount } from "./account.ts";
+import { readAccount, settingsFolder, settingsVariable } from "./account.ts";
 import { checkGog } from "./gog.ts";
 import { checkGwscli } from "./gwscli.ts";
 import type { Answer, Computer } from "./program.ts";
@@ -14,6 +14,8 @@ import type { Answer, Computer } from "./program.ts";
 const identity = "agent-tool-google.google-check";
 const works = "SUCCESS_UNCHANGED" satisfies keyof typeof commonCauses;
 const failed = "DOMAIN_PRECONDITION_UNMET" satisfies keyof typeof commonCauses;
+const wrongSetting = "SCHEMA_INVALID_INPUT" satisfies keyof typeof commonCauses;
+const settingRepair = `Set ${settingsVariable} to the full path of your settings folder, or unset it, then run mise run google:check again.`;
 const failedRepair =
   "Do the step named for each tool, then run mise run google:check again.";
 
@@ -81,9 +83,29 @@ export function googleCheck(computer: Computer) {
         guidance: { next: { kind: "instruction", text: failedRepair } },
         independentObservable: `${identity}:failed`,
       }),
+      station(commonCauses, {
+        ...stationDefaults,
+        commandIdentity: identity,
+        causeCode: wrongSetting,
+        trigger: `${settingsVariable} is not a full path.`,
+        repairAction: settingRepair,
+        guidance: { next: { kind: "instruction", text: settingRepair } },
+        independentObservable: `${identity}:wrong-setting`,
+      }),
     ],
     run: async (input, context) => {
-      const account = readAccount(computer.accountFile);
+      const folder = settingsFolder(computer.environment);
+      if (folder.kind === "relative")
+        return context.result(
+          { commandIdentity: identity, causeCode: wrongSetting },
+          {
+            message: `${settingsVariable} is not a full path.`,
+            data: null,
+            effects: unchangedEffects,
+          },
+        );
+      const account =
+        folder.kind === "folder" ? readAccount(folder.path) : undefined;
       const answers = await Promise.all(
         tools
           .filter((tool) => input.tool === undefined || input.tool === tool)

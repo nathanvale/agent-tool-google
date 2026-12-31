@@ -28,7 +28,7 @@ It installs this repository's packages, `gog` and `gwscli`, and signs in to noth
 
 It checks that `gwscli` or `gog` can read mail. With no tool named, it checks both. It asks for one message in the inbox, throws it away, and prints no mail and no address.
 
-First copy `account.example.toml` to `~/.config/agent-tool-google/account.toml` and fill it in.
+First copy `account.example.toml` to `account.toml` in your settings folder and fill it in. The folder is `~/.config/agent-tool-google`, or `agent-tool-google` inside `XDG_CONFIG_HOME` when that is set. To use another folder, set `AGENT_TOOL_GOOGLE_CONFIG_HOME` to its full path. A path that is not full is refused.
 
 | Answer | What to do | Exit |
 | --- | --- | --- |

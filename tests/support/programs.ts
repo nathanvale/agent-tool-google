@@ -86,9 +86,9 @@ export function madeUpComputer() {
     "agent-tool-google",
     "account.toml",
   );
-  const account = (text: string): void => {
-    mkdirSync(dirname(accountFile), { recursive: true });
-    writeFileSync(accountFile, text);
+  const account = (text: string, file = accountFile): void => {
+    mkdirSync(dirname(file), { recursive: true });
+    writeFileSync(file, text);
   };
   account(`address = "${address}"\ngog_client = "personal"\n`);
   return {

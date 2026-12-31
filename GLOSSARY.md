@@ -19,8 +19,8 @@ What the Google check says about one tool: works, not installed, sign in again,
 or stopped.
 
 **Computer**:
-What the Google check needs from the computer it runs on: the environment, the
-place of the Account file and the time limit.
+What the Google check needs from the computer it runs on: the environment and
+the time limit.
 
 **Example account**:
 `account.example.toml`, the made-up Account file that a person copies.
@@ -47,6 +47,13 @@ The version number a Program reports, which the Google check prints.
 **Reply**:
 What a Program gave back for one step, before the Google check turns it into an
 Answer.
+
+**Settings folder**:
+The folder that holds `account.toml`.
+
+**Settings variable**:
+`AGENT_TOOL_GOOGLE_CONFIG_HOME`, the environment variable that names the Settings
+folder.
 
 ## Words that need a qualifier
 
