@@ -1,0 +1,127 @@
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { testFolder } from "./test-folder.ts";
+
+type MadeUpReply = {
+  readonly stdout?: string;
+  readonly stderr?: string;
+  readonly exitCode?: number;
+  readonly waits?: boolean;
+};
+
+export type MadeUpReplies = {
+  readonly version?: MadeUpReply;
+  readonly login?: MadeUpReply;
+  readonly search?: MadeUpReply;
+};
+
+export const planted = {
+  token: "ya29.planted-token",
+  subject: "Planted subject",
+  id: "18f0planted0id",
+  words: "planted message words",
+} as const;
+
+export const address = "you@example.com";
+const plantedText = `${Object.values(planted).join(" ")} ${address}`;
+
+const readMail = "https://www.googleapis.com/auth/gmail.readonly";
+const seeAccount = "https://www.googleapis.com/auth/userinfo.email";
+export const gwscliLogin = (
+  account: string,
+  access: readonly string[] = [readMail, seeAccount],
+): MadeUpReply => ({
+  stdout: `Account: ${account}\nGranted permissions:\n${access.map((each) => `  - ${each}`).join("\n")}\n`,
+});
+export const gogLogin = (email: string, client = "personal"): MadeUpReply => ({
+  stdout: JSON.stringify({ accounts: [{ email, client, auth: "oauth" }] }),
+});
+
+const working = {
+  gwscli: {
+    version: { stdout: "gwscli 1.2.3\n" },
+    login: gwscliLogin(address),
+    search: {
+      stdout: JSON.stringify({
+        threads: [{ id: planted.id, snippet: planted.words }],
+      }),
+    },
+  },
+  gog: {
+    version: { stdout: "v0.48.1 (44364d31 2026-11-16T05:55:59Z)\n" },
+    login: gogLogin(address),
+    search: {
+      stdout: JSON.stringify({
+        messages: [{ id: planted.id, subject: planted.subject }],
+      }),
+    },
+  },
+} as const satisfies Record<string, MadeUpReplies>;
+
+export type Tool = keyof typeof working;
+
+const quoted = (text: string): string => `'${text.replaceAll("'", `'\\''`)}'`;
+
+const answerScript = (reply: MadeUpReply): string =>
+  [
+    `printf %s ${quoted(reply.stdout ?? "")}`,
+    `printf %s ${quoted(reply.stderr ?? plantedText)} >&2`,
+    reply.waits === true ? "exec sleep 60" : "",
+    `exit ${String(reply.exitCode ?? 0)}`,
+  ].join("\n");
+
+export function writeProgram(path: string, body: string): void {
+  mkdirSync(dirname(path), { recursive: true });
+  writeFileSync(path, `#!/bin/sh\n${body}\n`, { mode: 0o755 });
+}
+
+export function madeUpComputer() {
+  const home = testFolder("google-check-");
+  const programs = join(home, "programs");
+  const log = join(home, "log");
+  writeFileSync(log, "");
+  const accountFile = join(
+    home,
+    ".config",
+    "agent-tool-google",
+    "account.toml",
+  );
+  const account = (text: string): void => {
+    mkdirSync(dirname(accountFile), { recursive: true });
+    writeFileSync(accountFile, text);
+  };
+  account(`address = "${address}"\ngog_client = "personal"\n`);
+  return {
+    home,
+    accountFile,
+    account,
+    environment: {
+      HOME: home,
+      PATH: `${programs}:/usr/bin:/bin`,
+      GWSCLI_OAUTH_TOKEN: planted.token,
+      GOG_ACCESS_TOKEN: planted.token,
+    },
+    install(
+      tool: Tool,
+      changed: MadeUpReplies = {},
+      { path = join(programs, tool), first = "" } = {},
+    ): void {
+      const replies = { ...working[tool], ...changed };
+      writeProgram(
+        path,
+        `${first}
+echo "${tool} $* tokens=[$GWSCLI_OAUTH_TOKEN$GOG_ACCESS_TOKEN] input=[$(cat)]" >> ${quoted(log)}
+case "$*" in
+  version | --version)
+${answerScript(replies.version)} ;;
+  auth*)
+${answerScript(replies.login)} ;;
+  *)
+${answerScript(replies.search)} ;;
+esac`,
+      );
+    },
+    calls: (): string[] =>
+      readFileSync(log, "utf8").split("\n").filter(Boolean),
+  };
+}

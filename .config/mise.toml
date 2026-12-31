@@ -1,13 +1,49 @@
 [tools]
-"github:openclaw/gogcli" = "0.48.1"
+"github:openclaw/gogcli" = { version = "0.48.1", lazy = true }
 
 [tasks.setup]
-description = "Install the pinned tools and this repository's packages"
+description = "Install gog, gwscli and this repository's packages; it signs in to nothing"
 run = '''
 #!/bin/sh
-set -e
 PATH="$PATH:$HOME/.local/bin"
 export PATH
-mise install >&2
-mise exec -- bun install --frozen-lockfile >&2
+failed=
+
+install_packages() {
+  mise install bun && mise exec -- bun install --frozen-lockfile
+}
+
+install_gwscli() {
+  folder="$HOME/.local/bin"
+  if [ -e "$folder/gwscli" ] || command -v gwscli; then return 0; fi
+  if [ "$(uname -sm)" != "Darwin arm64" ]; then
+    echo "gwscli: setup knows Google's download only for a Mac with Apple silicon."
+    return 1
+  fi
+  mkdir -p "$folder" && part=$(mktemp "$folder/.gwscli.XXXXXX") || return 1
+  trap 'rm -f "$part"' EXIT
+  trap 'exit 130' HUP INT TERM
+  curl --fail --silent --show-error --location --proto '=https' --max-time 600 \
+    --output "$part" https://dl.google.com/workspace-cli/macos_silicon/gwscli &&
+    [ -s "$part" ] && chmod 755 "$part" && mv "$part" "$folder/gwscli"
+}
+
+install_packages >&2 || failed="$failed packages"
+mise install github:openclaw/gogcli >&2 || failed="$failed gog"
+install_gwscli >&2 || failed="$failed gwscli"
+
+if [ -n "$failed" ]; then
+  echo "Not installed:$failed. Repair: read the lines above, then run mise run setup again." >&2
+  exit 1
+fi
+'''
+
+[tasks."google:check"]
+description = "Check that gwscli, gog or both can read mail; prints no mail"
+raw_args = true
+run = '''
+#!/bin/sh
+PATH="$PATH:$HOME/.local/bin"
+export PATH
+bun run --silent start google check "$@" || exit 1
 '''

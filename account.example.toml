@@ -1,0 +1,11 @@
+# Copy this file to ~/.config/agent-tool-google/account.toml and change the values.
+
+# The Google account both tools must be signed in to.
+address = "you@example.com"
+
+# The client name gog uses for that account.
+gog_client = "personal"
+
+# The gog program agents start on this computer, when it is not the first gog
+# on the path. Leave the line out to start gog.
+# gog_program = "/example/bin/gog-with-login"

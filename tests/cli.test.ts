@@ -5,22 +5,27 @@ import { testFolder } from "./support/test-folder.ts";
 
 const cli = join(import.meta.dir, "../src/cli.ts");
 
-test("status reports that the command-line tool runs, from any folder", () => {
+test("google check runs from any folder, reads the account from the home folder and says what is not installed", () => {
   const elsewhere = testFolder("cli-");
   try {
     const child = Bun.spawnSync(
-      [process.execPath, "run", cli, "status", "--json"],
-      { cwd: elsewhere, stdout: "pipe", stderr: "pipe" },
+      [process.execPath, "run", cli, "google", "check", "gwscli", "--json"],
+      {
+        cwd: elsewhere,
+        env: { HOME: elsewhere, PATH: elsewhere },
+        stdout: "pipe",
+        stderr: "pipe",
+      },
     );
     expect({
       exitCode: child.exitCode,
       stderr: child.stderr.toString(),
-    }).toEqual({ exitCode: 0, stderr: "" });
+    }).toEqual({ exitCode: 3, stderr: "" });
     expect(JSON.parse(child.stdout.toString())).toMatchObject({
+      message: "gwscli: not installed. Run mise run setup.",
       result: {
-        commandIdentity: "agent-tool-google.status",
-        causeCode: "SUCCESS_UNCHANGED",
-        data: { ready: true },
+        commandIdentity: "agent-tool-google.google-check",
+        causeCode: "DOMAIN_PRECONDITION_UNMET",
       },
     });
   } finally {
@@ -34,7 +39,12 @@ test("importing src/cli.ts with a command's arguments prints nothing and exits 0
     const run = (args: readonly string[]) => {
       const child = Bun.spawnSync([process.execPath, ...args], {
         cwd: elsewhere,
-        env: { ...process.env, NO_COLOR: "1", FORCE_COLOR: "0" },
+        env: {
+          HOME: elsewhere,
+          PATH: elsewhere,
+          NO_COLOR: "1",
+          FORCE_COLOR: "0",
+        },
         stdout: "pipe",
         stderr: "pipe",
       });
@@ -43,16 +53,16 @@ test("importing src/cli.ts with a command's arguments prints nothing and exits 0
         output: `${child.stdout.toString()}${child.stderr.toString()}`,
       };
     };
-    const ran = run([cli, "status", "--json"]);
+    const ran = run([cli, "google", "check", "--json"]);
     const imported = run([
       "--eval",
-      `process.argv = [process.execPath, ${JSON.stringify(cli)}, "status", "--json"]; await import(${JSON.stringify(cli)});`,
+      `process.argv = [process.execPath, ${JSON.stringify(cli)}, "google", "check", "--json"]; await import(${JSON.stringify(cli)});`,
     ]);
     expect({
-      ranStatus: ran.exitCode === 0 && ran.output.includes('.status"'),
+      ranCheck: ran.exitCode === 3 && ran.output.includes('.google-check"'),
       imported,
     }).toEqual({
-      ranStatus: true,
+      ranCheck: true,
       imported: { exitCode: 0, output: "" },
     });
   } finally {

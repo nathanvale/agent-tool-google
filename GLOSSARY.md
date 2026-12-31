@@ -11,6 +11,43 @@ Use `_Avoid_:` for words a name and agent-doc prose must refuse.
 
 ### Domain words
 
+**Account**:
+The Google account both tools must be signed in to, as `account.toml` names it.
+
+**Answer**:
+What the Google check says about one tool: works, not installed, sign in again,
+or stopped.
+
+**Computer**:
+What the Google check needs from the computer it runs on: the environment, the
+place of the Account file and the time limit.
+
+**Example account**:
+`account.example.toml`, the made-up Account file that a person copies.
+
+**gog**:
+The community command-line tool for Google Workspace.
+
+**Google check**:
+The read test, `mise run google:check`: it asks a tool for one message and
+gives an Answer.
+
+**gwscli**:
+Google's own command-line tool for Google Workspace.
+
+**Page**:
+`skills/google/SKILL.md`, which tells agents how to use both tools.
+
+**Program**:
+The file on the computer that starts `gwscli` or `gog`.
+
+**Program version**:
+The version number a Program reports, which the Google check prints.
+
+**Reply**:
+What a Program gave back for one step, before the Google check turns it into an
+Answer.
+
 ## Words that need a qualifier
 
 <!-- BEGIN:agent-repo-template-glossary -->

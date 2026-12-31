@@ -2,7 +2,7 @@
 
 Sets up two command-line tools for Google Workspace, Google's own `gwscli` and the community tool `gog`, and tells agents how to use them.
 
-This is the starting point. It installs `gog` so far.
+Agents read [the page](skills/google/SKILL.md). The steps only the account's owner can do are in [SETUP.md](skills/google/SETUP.md).
 
 Source packet: `https://github.com/nathanvale/agent-tool-google`
 
@@ -16,8 +16,28 @@ cd agent-tool-google
 mise run setup
 ```
 
-Setup installs the pinned tools and packages. It signs in to nothing.
-Run other tools through mise, as in `mise exec -- gog --version`.
+## `mise run setup`
+
+It installs this repository's packages, `gog` and `gwscli`, and signs in to nothing.
+
+- `gog` is pinned in `.config/mise.toml`.
+- `gwscli` can't be pinned, because Google offers only its latest version. Setup downloads it from Google to `~/.local/bin` when it is missing, and leaves one that is there alone. It knows the download for a Mac with Apple silicon only.
+- When one part fails, setup still installs the rest. It then names what failed and exits 1.
+
+## `mise run google:check <tool>`
+
+It checks that `gwscli` or `gog` can read mail. With no tool named, it checks both. It asks for one message in the inbox, throws it away, and prints no mail and no address.
+
+First copy `account.example.toml` to `~/.config/agent-tool-google/account.toml` and fill it in.
+
+| Answer | What to do | Exit |
+| --- | --- | --- |
+| Works for mail | Nothing. For `gog` it names the client to use | 0 |
+| Not installed | Run `mise run setup` | 1 |
+| Sign in again | The account's owner signs in, as the answer says | 1 |
+| Stopped | Show the answer to the account's owner, and stop | 1 |
+
+From another folder, run `mise -C <this folder> run google:check`.
 
 Contributors: `mise exec -- bun run start --help` lists the commands; run `mise exec -- bun run check` before you push.
 
