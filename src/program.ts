@@ -56,7 +56,11 @@ export type Reply =
 
 export type Program = (...args: readonly string[]) => Promise<Reply>;
 
-const tokenVariables = new Set(["GWSCLI_OAUTH_TOKEN", "GOG_ACCESS_TOKEN"]);
+const loginVariables = new Set([
+  "GWSCLI_OAUTH_TOKEN",
+  "GOG_ACCESS_TOKEN",
+  "GOG_AUTH_MODE",
+]);
 
 const stopped = (cause: string): Answer => ({ kind: "stopped", cause });
 export const accountAnswer = stopped(
@@ -72,7 +76,7 @@ function programEnvironment(computer: Computer): Record<string, string> {
   return {
     ...Object.fromEntries(
       Object.entries(computer.environment).flatMap(([name, value]) =>
-        value === undefined || tokenVariables.has(name) ? [] : [[name, value]],
+        value === undefined || loginVariables.has(name) ? [] : [[name, value]],
       ),
     ),
     GWSCLI_TELEMETRY_ENABLED: "0",

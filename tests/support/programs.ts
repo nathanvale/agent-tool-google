@@ -1,5 +1,6 @@
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
+import { jsonIn, readAt } from "../../src/program.ts";
 import { testFolder } from "./test-folder.ts";
 
 type MadeUpReply = {
@@ -75,6 +76,40 @@ const answerScript = (reply: MadeUpReply): string =>
     `exit ${String(reply.exitCode ?? 0)}`,
   ].join("\n");
 
+function gogAuthScript(reply: MadeUpReply): string {
+  const accounts = readAt(jsonIn(reply.stdout ?? ""), "accounts");
+  if (!Array.isArray(accounts)) return answerScript(reply);
+  const entries: readonly unknown[] = accounts;
+  const byClient = new Map<string, unknown[]>();
+  for (const entry of entries) {
+    const client = readAt(entry, "client");
+    if (typeof client !== "string") return answerScript(reply);
+    const list = byClient.get(client) ?? [];
+    list.push(entry);
+    byClient.set(client, list);
+  }
+  const branches = [...byClient.entries()].map(
+    ([client, matching]) =>
+      `  ${quoted(client)})\n${answerScript({ ...reply, stdout: JSON.stringify({ accounts: matching }) })} ;;`,
+  );
+  return `client=$GOG_CLIENT
+prev=
+for arg in "$@"; do
+  if [ "$prev" = "--client" ]; then client=$arg; fi
+  case "$arg" in
+    --client=*) client=\${arg#--client=} ;;
+  esac
+  prev=$arg
+done
+case "$client" in
+  "")
+${answerScript(reply)} ;;
+${branches.join("\n")}
+  *)
+${answerScript({ ...reply, stdout: '{"accounts":[]}' })} ;;
+esac`;
+}
+
 export function writeProgram(path: string, body: string): void {
   mkdirSync(dirname(path), { recursive: true });
   writeFileSync(path, `#!/bin/sh\n${body}\n`, { mode: 0o755 });
@@ -105,6 +140,7 @@ export function madeUpComputer() {
       PATH: `${programs}:/usr/bin:/bin`,
       GWSCLI_OAUTH_TOKEN: planted.token,
       GOG_ACCESS_TOKEN: planted.token,
+      GOG_AUTH_MODE: "other",
     },
     install(
       tool: Tool,
@@ -115,12 +151,12 @@ export function madeUpComputer() {
       writeProgram(
         path,
         `${first}
-echo "${tool} $* tokens=[$GWSCLI_OAUTH_TOKEN$GOG_ACCESS_TOKEN] input=[$(cat)]" >> ${quoted(log)}
+echo "${tool} $* login=[$GWSCLI_OAUTH_TOKEN$GOG_ACCESS_TOKEN$GOG_AUTH_MODE] input=[$(cat)]" >> ${quoted(log)}
 case "$*" in
   version | --version)
 ${answerScript(replies.version)} ;;
   auth*)
-${answerScript(replies.login)} ;;
+${tool === "gog" ? gogAuthScript(replies.login) : answerScript(replies.login)} ;;
   ${searchCall[tool]})
 ${answerScript(replies.search)} ;;
   *) echo "unknown option" >&2; exit 1 ;;

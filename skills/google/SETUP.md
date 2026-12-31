@@ -18,7 +18,7 @@ It holds one login for each user of the computer.
 2. Mark the client as used by an AI agent. Without that, every request fails with "invalid token".
 3. Give the tool the client file, then sign in for the commands that `mise run google:check gwscli` lists, and no others. The browser must be on the same computer.
 
-If another account was signed in before, run `gwscli auth logout` first. Google warns that the old one can otherwise come back.
+Run `gwscli auth logout` first when another account was signed in, or when the check says the login has more access than allowed: signing in again adds access and never takes it away. Google warns that an old account can otherwise come back.
 
 In a Workspace, an administrator can block this in two places of the admin console: **API controls** and **Agent access controls**.
 
@@ -27,7 +27,8 @@ In a Workspace, an administrator can block this in two places of the admin conso
 Agents may use it until 31 January 2027. After that it is for a person, or a script no AI drives.
 
 1. Make a client in the same Google Cloud project, or use the one you have.
-2. Sign in with `gog auth add`, asking for only what you need. Its help lists the choices.
+2. Give `gog` the client file with `gog auth credentials`, under the client name in `account.toml`.
+3. Sign in with `gog auth add`, using the same client name and asking for only what you need. Its help lists the choices.
 
 ## Undo
 

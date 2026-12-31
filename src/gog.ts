@@ -61,7 +61,7 @@ function searchAnswer(search: Reply, version: string, client: string): Answer {
   return {
     kind: "works",
     version,
-    note: `${empty ? " There was no mail." : ""} Use the client ${client} in every gog command. Its login may do more than read, which is expected until 31 January 2027.`,
+    note: `${empty ? " There was no mail." : ""} Use the client ${client} and the account in account.toml in every gog command. Its login may do more than read, which is expected until 31 January 2027.`,
   };
 }
 
@@ -86,7 +86,13 @@ export async function checkGog(
   const version = programVersion(versionReply);
   if (version === undefined) return refusal(versionReply, "its version");
 
-  const listing = await gog("auth", "list", ...safely);
+  const listing = await gog(
+    "auth",
+    "list",
+    "--client",
+    account.gogClient,
+    ...safely,
+  );
   const login =
     listing.kind === "ended" && listing.exitCode === 0
       ? loginIn(listing.stdout, account)
