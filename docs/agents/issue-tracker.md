@@ -1,6 +1,6 @@
 # Issue tracker: GitHub
 
-Issues for `<owner>/agent-tool-google` live in GitHub Issues. Replace `<owner>` with the repository's GitHub owner, and name any tracker that syncs them.
+Issues for `nathanvale/agent-tool-google` live in GitHub Issues.
 
 <!-- BEGIN:agent-repo-template-issue-tracker -->
 

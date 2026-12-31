@@ -1,16 +1,25 @@
 # `agent-tool-google`
 
-A Bun command-line tool on the CLI kernel.
+One front door to Google's tools: each Google product has one interface, and a setting picks the tool behind it.
+
+No Google command exists yet. This is the starting point.
 
 Source packet: `https://github.com/nathanvale/agent-tool-google`
 
+On a new Mac, run `xcode-select --install` first and let it finish, because git needs it.
+
 ```sh
-git init -b main
-bun install --frozen-lockfile
-bun run start -- --help
-bun run start -- status
-bun run check
+curl -fsSL https://mise.run | sh
+export PATH="$HOME/.local/bin:$PATH"
+git clone https://github.com/nathanvale/agent-tool-google
+cd agent-tool-google
+mise run setup
 ```
+
+Setup installs the pinned tools and packages. It signs in to nothing.
+Run other tools through mise, as in `mise exec -- gog --version`.
+
+Contributors: `mise exec -- bun run start --help` lists the commands; run `mise exec -- bun run check` before you push.
 
 Commit every path Bootstrap wrote, the `.claude/skills/` links included; "First commit" in `AGENTS.md` has the staging line.
 

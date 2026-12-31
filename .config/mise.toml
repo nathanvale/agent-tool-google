@@ -1,0 +1,13 @@
+[tools]
+"github:openclaw/gogcli" = "0.48.1"
+
+[tasks.setup]
+description = "Install the pinned tools and this repository's packages"
+run = '''
+#!/bin/sh
+set -e
+PATH="$PATH:$HOME/.local/bin"
+export PATH
+mise install >&2
+mise exec -- bun install --frozen-lockfile >&2
+'''
