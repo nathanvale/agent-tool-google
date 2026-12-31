@@ -56,12 +56,14 @@ function setup({
   packages = 0,
   uname = "Darwin arm64",
   existing,
+  executable = true,
 }: {
   curl?: string;
   gog?: number;
   packages?: number;
   uname?: string;
   existing?: string;
+  executable?: boolean;
 } = {}) {
   const { home, environment } = newComputer();
   const programs = join(home, "programs");
@@ -86,7 +88,13 @@ ${curl}`,
   );
   const folder = join(home, ".local", "bin");
   const program = join(folder, "gwscli");
-  if (existing !== undefined) writeProgram(program, existing);
+  if (existing !== undefined) {
+    if (executable) writeProgram(program, existing);
+    else {
+      mkdirSync(folder, { recursive: true });
+      writeFileSync(program, existing, { mode: 0o644 });
+    }
+  }
   const script = join(home, "setup");
   const tasks = readAt(Bun.TOML.parse(readFileSync(miseFile, "utf8")), "tasks");
   const text = readAt(readAt(tasks, "setup"), "run");
@@ -167,6 +175,15 @@ test("setup leaves a gwscli that is there alone", () => {
     files: ["gwscli"],
     program: "#!/bin/sh\nexit 0\n",
     runs: true,
+  });
+});
+
+test("setup replaces an existing gwscli that is not executable", () => {
+  expect(setup({ existing: "not executable", executable: false })).toEqual({
+    exitCode: 0,
+    said: undefined,
+    calls: [...miseCalls, download],
+    ...installed,
   });
 });
 

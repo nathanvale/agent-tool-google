@@ -15,7 +15,7 @@ install_packages() {
 
 install_gwscli() {
   folder="$HOME/.local/bin"
-  if [ -e "$folder/gwscli" ] || command -v gwscli; then return 0; fi
+  if { [ -f "$folder/gwscli" ] && [ -x "$folder/gwscli" ]; } || command -v gwscli; then return 0; fi
   if [ "$(uname -sm)" != "Darwin arm64" ]; then
     echo "gwscli: setup knows Google's download only for a Mac with Apple silicon."
     return 1

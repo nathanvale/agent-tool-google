@@ -52,7 +52,7 @@ async function checkWith(tool: Tool, changed: MadeUpReplies = {}) {
 
 const gwscliWorks = "gwscli 1.0.6.1026726559: works for mail.";
 const gogNote =
-  "Use the client personal in every gog command. Its login may do more than read, which is expected until 31 January 2027.";
+  "Use the client personal and the account in account.toml in every gog command. Its login may do more than read, which is expected until 31 January 2027.";
 const nextStep =
   " [DOMAIN_PRECONDITION_UNMET]\nRepair: Do the step named for each tool, then run mise run google:check again.\n";
 const gwscliSignIn =
@@ -93,6 +93,15 @@ describe("each tool gives one of four answers", () => {
     );
     expect(await checkWith("gog", { search: { exitCode: 3 } })).toEqual(
       works(`gog 0.48.1: works for mail. There was no mail. ${gogNote}`),
+    );
+  });
+
+  test("gog works even when GOG_CLIENT in the environment names another client", async () => {
+    const computer = newComputer();
+    computer.install("gog");
+    const environment = { ...computer.environment, GOG_CLIENT: "other" };
+    expect(await check({ ...computer, environment }, "gog")).toEqual(
+      works(`gog 0.48.1: works for mail. ${gogNote}`),
     );
   });
 
@@ -410,7 +419,7 @@ test("nothing a program prints, no address and no token reaches the output", asy
   }
 });
 
-test("only looking commands run, with closed input and neither token variable", async () => {
+test("only looking commands run, with closed input and no login variables", async () => {
   const computer = newComputer();
   computer.install("gwscli");
   computer.install("gog");
@@ -423,9 +432,9 @@ test("only looking commands run, with closed input and neither token variable", 
       "gwscli auth status",
       "gwscli gmail search_threads --query=in:inbox --pageSize=1",
       "gog --version",
-      `gog auth list ${safely}`,
+      `gog auth list --client personal ${safely}`,
       `gog gmail messages search in:inbox --max 1 --ids-only --fail-empty --account ${address} --client personal ${safely}`,
-    ].map((call) => `${call} tokens=[] input=[]`),
+    ].map((call) => `${call} login=[] input=[]`),
   );
 });
 
