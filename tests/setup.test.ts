@@ -220,7 +220,7 @@ test("mise run google:check works from another folder with gog missing, and exit
     );
     return { exitCode, printed: `${stdout}${stderr}` };
   };
-  const works = "gwscli 1.2.3: works for mail.";
+  const works = "gwscli 1.0.6.1026726559: works for mail.";
   const missing = "gog: not installed. Run mise run setup.";
 
   const one = check("gwscli");

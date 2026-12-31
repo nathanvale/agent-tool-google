@@ -99,7 +99,7 @@ export function programAt(
 
 export function programVersion(reply: Reply): string | undefined {
   return reply.kind === "ended" && reply.exitCode === 0
-    ? /(?<![\w.@])v?(\d{1,4}(?:\.\d{1,4}){1,2})(?![\w.@])/.exec(
+    ? /(?<![\w.@])v?(\d{1,4}(?:\.\d{1,4}){1,2}(?:\.\d{1,12})?)(?![\w.@])/.exec(
         reply.stdout,
       )?.[1]
     : undefined;

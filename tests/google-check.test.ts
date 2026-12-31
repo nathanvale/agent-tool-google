@@ -50,7 +50,7 @@ async function checkWith(tool: Tool, changed: MadeUpReplies = {}) {
   return await check(computer, tool);
 }
 
-const gwscliWorks = "gwscli 1.2.3: works for mail.";
+const gwscliWorks = "gwscli 1.0.6.1026726559: works for mail.";
 const gogNote =
   "Use the client personal in every gog command. Its login may do more than read, which is expected until 31 January 2027.";
 const nextStep =
@@ -75,6 +75,18 @@ describe("each tool gives one of four answers", () => {
     );
   });
 
+  test("gwscli works with either access that only reads mail", async () => {
+    for (const access of ["gmail.readonly", "gmail.messages.readonly"])
+      expect(
+        await checkWith("gwscli", {
+          login: gwscliLogin(address, [
+            `https://www.googleapis.com/auth/${access}`,
+          ]),
+        }),
+        access,
+      ).toEqual(works(gwscliWorks));
+  });
+
   test("gog works, with mail and without, and names the client to use", async () => {
     expect(await checkWith("gog")).toEqual(
       works(`gog 0.48.1: works for mail. ${gogNote}`),
@@ -97,7 +109,7 @@ describe("each tool gives one of four answers", () => {
   test.each([
     [
       "signed out",
-      { exitCode: 1, stderr: "You are not signed in." },
+      { exitCode: 1, stderr: "No logged in user found." },
       "it is signed out",
     ],
     [
@@ -409,7 +421,7 @@ test("only looking commands run, with closed input and neither token variable", 
     [
       "gwscli version",
       "gwscli auth status",
-      "gwscli gmail search_threads --query in:inbox --page-size 1",
+      "gwscli gmail search_threads --query=in:inbox --pageSize=1",
       "gog --version",
       `gog auth list ${safely}`,
       `gog gmail messages search in:inbox --max 1 --ids-only --fail-empty --account ${address} --client personal ${safely}`,

@@ -25,7 +25,7 @@ export const planted = {
 export const address = "you@example.com";
 const plantedText = `${Object.values(planted).join(" ")} ${address}`;
 
-const readMail = "https://www.googleapis.com/auth/gmail.readonly";
+const readMail = "https://www.googleapis.com/auth/gmail.messages.readonly";
 const seeAccount = "https://www.googleapis.com/auth/userinfo.email";
 export const gwscliLogin = (
   account: string,
@@ -39,7 +39,7 @@ export const gogLogin = (email: string, client = "personal"): MadeUpReply => ({
 
 const working = {
   gwscli: {
-    version: { stdout: "gwscli 1.2.3\n" },
+    version: { stdout: "gwscli version 1.0.6.1026726559\n" },
     login: gwscliLogin(address),
     search: {
       stdout: JSON.stringify({
@@ -59,6 +59,11 @@ const working = {
 } as const satisfies Record<string, MadeUpReplies>;
 
 export type Tool = keyof typeof working;
+
+const searchCall = {
+  gwscli: "'gmail search_threads --query=in:inbox --pageSize=1'",
+  gog: "gmail*",
+} as const satisfies Record<Tool, string>;
 
 const quoted = (text: string): string => `'${text.replaceAll("'", `'\\''`)}'`;
 
@@ -116,8 +121,9 @@ case "$*" in
 ${answerScript(replies.version)} ;;
   auth*)
 ${answerScript(replies.login)} ;;
-  *)
+  ${searchCall[tool]})
 ${answerScript(replies.search)} ;;
+  *) echo "unknown option" >&2; exit 1 ;;
 esac`,
       );
     },

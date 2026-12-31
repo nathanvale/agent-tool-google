@@ -11,9 +11,12 @@ import {
   programVersion,
 } from "./program.ts";
 
-const readMail = "https://www.googleapis.com/auth/gmail.readonly";
+const readMail = [
+  "https://www.googleapis.com/auth/gmail.readonly",
+  "https://www.googleapis.com/auth/gmail.messages.readonly",
+];
 const allowedAccess: ReadonlySet<string> = new Set([
-  readMail,
+  ...readMail,
   "https://www.googleapis.com/auth/userinfo.email",
   "https://www.googleapis.com/auth/userinfo.profile",
 ]);
@@ -23,7 +26,7 @@ const accessShape =
   /https:\/\/(?:www\.googleapis\.com\/auth\/|mail\.google\.com\/)[\w./-]*/g;
 const addressShape = /[^\s@"'<>(),:;=]+@[^\s@"'<>(),:;=]+/g;
 const signedOutShape =
-  /\bnot (?:signed|logged) in\b|\b(?:signed|logged) out\b|\bnot authenticated\b/i;
+  /\bno logged in user\b|\bnot (?:signed|logged) in\b|\b(?:signed|logged) out\b|\bnot authenticated\b/i;
 
 function signIn(cause: string): Answer {
   return {
@@ -52,7 +55,7 @@ function loginIn(
       : { kind: "unreadable" };
   if (access.some((each) => !allowedAccess.has(each)))
     return { kind: "wrong", cause: "its login has more access than allowed" };
-  if (!access.includes(readMail))
+  if (!access.some((each) => readMail.includes(each)))
     return { kind: "wrong", cause: "its login cannot read mail" };
   if (addresses.length === 0)
     return { kind: "wrong", cause: "its login does not show the account" };
@@ -98,10 +101,8 @@ export async function checkGwscli(
   const search = await gwscli(
     "gmail",
     "search_threads",
-    "--query",
-    "in:inbox",
-    "--page-size",
-    "1",
+    "--query=in:inbox",
+    "--pageSize=1",
   );
   const inbox =
     search.kind === "ended" && search.exitCode === 0
