@@ -75,6 +75,27 @@ describe("each tool gives one of four answers", () => {
     );
   });
 
+  test("gwscli works when a listed message has date and no internalDate", async () => {
+    const reply = JSON.stringify({
+      threads: [
+        {
+          id: planted.id,
+          messages: [
+            {
+              id: "m1",
+              date: "2026-12-20T09:30:01Z",
+              sender: "friend@example.com",
+              labelIds: ["INBOX"],
+            },
+          ],
+        },
+      ],
+    });
+    expect(await checkWith("gwscli", { search: { stdout: reply } })).toEqual(
+      works(gwscliWorks),
+    );
+  });
+
   test("gwscli works with either access that only reads mail", async () => {
     for (const access of ["gmail.readonly", "gmail.messages.readonly"])
       expect(

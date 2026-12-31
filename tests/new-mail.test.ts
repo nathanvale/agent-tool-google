@@ -147,13 +147,18 @@ describe("what is new", () => {
   });
 
   test("the millisecond decides what is new", async () => {
-    expect(
-      await idsRead([
+    const { result } = await read({
+      internalDate: true,
+      messages: [
         mail("before", { receivedAt: after(-1) }),
         mail("same", { receivedAt: after(0) }),
         mail("after", { receivedAt: after(1) }),
-      ]),
-    ).toEqual(["same", "after"]);
+      ],
+    });
+    expect(result.kind === "read" ? idsOf(result.messages) : result).toEqual([
+      "same",
+      "after",
+    ]);
   });
 
   test("drafts and sent mail are left out, and mail sent to oneself stays", async () => {
@@ -241,6 +246,7 @@ describe("long conversations", () => {
 describe("a read that fails", () => {
   const reasons = [
     ["signed out", failing("No logged in user found.")],
+    ["signed out", failing("No valid cached token found.")],
     ["signed out", failing("oauth2: invalid_grant")],
     ["permission missing", failing("insufficient authentication scopes")],
     ["approval asked", failing("Needs approval")],
@@ -369,6 +375,10 @@ describe("the login comes first", () => {
     ],
     ["unreadable reply", { answer: answerWhen("auth", { stdout: reading }) }],
     ["signed out", { answer: answerWhen("auth", failing("Not signed in")) }],
+    [
+      "signed out",
+      { answer: answerWhen("auth", failing("No valid cached token found.")) },
+    ],
     [
       "could not reach Google",
       { answer: answerWhen("auth", { timedOut: true }) },

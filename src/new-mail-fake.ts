@@ -17,6 +17,7 @@ export type FakeMailbox = {
   readonly messages?: readonly FakeMessage[];
   readonly access?: readonly string[];
   readonly conversationsPerPage?: number;
+  readonly internalDate?: boolean;
   readonly answer?: (call: string) => Partial<RunResult> | undefined;
 };
 
@@ -36,15 +37,18 @@ const printed = (reply: object): Partial<RunResult> => ({
 });
 const notFound = { exitCode: 1, stderr: "Requested entity was not found." };
 
-const metadata = (message: FakeMessage) => ({
+const metadata = (message: FakeMessage, includeInternalDate: boolean) => ({
   id: message.id,
   sender: message.from,
-  internalDate: String(message.receivedAt.getTime()),
+  date: message.receivedAt.toISOString(),
+  ...(includeInternalDate
+    ? { internalDate: String(message.receivedAt.getTime()) }
+    : {}),
   labelIds: message.labels ?? ["INBOX"],
 });
 
-const words = (message: FakeMessage) => ({
-  ...metadata(message),
+const words = (message: FakeMessage, includeInternalDate: boolean) => ({
+  ...metadata(message, includeInternalDate),
   subject: message.subject ?? "",
   plaintextBody: message.text ?? "",
   attachments: (message.attachments ?? []).map((filename) => ({ filename })),
@@ -55,14 +59,19 @@ const words = (message: FakeMessage) => ({
 });
 
 export function fakeGwscli(mailbox: FakeMailbox): FakeGwscli {
-  const { address, messages = [], access = readOnly } = mailbox;
+  const {
+    address,
+    messages = [],
+    access = readOnly,
+    internalDate = false,
+  } = mailbox;
   const perPage = mailbox.conversationsPerPage ?? 50;
   const conversations = [
     ...Map.groupBy(messages, ({ id, conversation }) => conversation ?? id),
   ].map(([id, all]) => ({
     id,
     messageCount: all.length,
-    messages: all.map(metadata),
+    messages: all.map((message) => metadata(message, internalDate)),
   }));
   const calls: string[] = [];
 
@@ -95,7 +104,9 @@ export function fakeGwscli(mailbox: FakeMailbox): FakeGwscli {
       case "gmail get_message": {
         const id = option("messageId");
         const found = messages.find((each) => each.id === id);
-        return found === undefined ? notFound : printed(words(found));
+        return found === undefined
+          ? notFound
+          : printed(words(found, internalDate));
       }
       default:
         return { exitCode: 1, stderr: "unknown command" };

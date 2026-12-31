@@ -59,10 +59,10 @@ export async function readNew(run: RunProgram, known: ReadonlySet<string>) {
 }
 ```
 
-- **`run`** is your own way to start a program. It must use only the environment it is given, close the input, and give a null exit code when the program did not start or its output was cut.
+- **`run`** is your own way to start a program. It must use only the environment it is given, close the input, stop the program at the time limit it is given and set `timedOut`, and give a null exit code when the program did not start or its output was cut.
 - **`read`** means every page was read. **`stopped early`** has what was found so far and a reason. **`refused`** has only a reason.
-- Save each message ID and pass them all back as `known`. The next read then fetches only the rest. Keep `since` where it is until a result says `read`.
-- `unreadable` lists messages that failed twice. `heldBack` counts mail Google won't show, and `shortConversations` counts conversations Google did not show in full.
+- Save each message ID and pass them all back as `known`. The next read then fetches only the rest. Keep `since` where it is until a result says `read`, then move `since` to the time that read started or earlier, never to when it ended.
+- `unreadable` lists messages that failed twice or were refused for missing permission. `heldBack` counts mail Google won't show, and `shortConversations` counts conversations Google did not show in full or whose full read was refused for missing permission or failed twice.
 - Every `sender` says `proven: false`: nothing checks yet that the mail came from that domain.
 - `checkLogin({ address, run })` checks the login alone. `newMail` always does that first.
 - `gwscli` is looked up on the `PATH`. Pass `path` to name it, or `environment` to replace `process.env`.

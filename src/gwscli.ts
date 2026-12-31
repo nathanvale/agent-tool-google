@@ -32,7 +32,7 @@ const accessShape =
   /https:\/\/(?:www\.googleapis\.com\/auth\/|mail\.google\.com\b)[\w./-]*/g;
 const addressShape = /[^\s@"'<>(),:;=]+@[^\s@"'<>(),:;=]+/g;
 const signedOutShape =
-  /\bno logged in user\b|\bnot (?:signed|logged) in\b|\b(?:signed|logged) out\b|\bnot authenticated\b/i;
+  /\bno logged in user\b|\bnot (?:signed|logged) in\b|\b(?:signed|logged) out\b|\bnot authenticated\b|\bno valid cached token found\b/i;
 
 function signIn(cause: string): Answer {
   return {
@@ -146,21 +146,48 @@ function listAt<T>(
   return found.length === entries.length ? found : undefined;
 }
 
-export type ListedMessage = {
-  readonly id: string;
-  readonly receivedAt: Date;
-  readonly labels: readonly string[];
-};
+export type ListedMessage =
+  | {
+      readonly kind: "received";
+      readonly id: string;
+      readonly receivedAt: Date;
+      readonly labels: readonly string[];
+    }
+  | {
+      readonly kind: "dated";
+      readonly id: string;
+      readonly datedAt: Date;
+      readonly labels: readonly string[];
+    };
+
+function listedDateIn(value: unknown): Date | undefined {
+  const text = readAt(value, "date");
+  if (typeof text !== "string" || text.trim() === "") return undefined;
+  const milliseconds = Date.parse(text);
+  return Number.isNaN(milliseconds) ? undefined : new Date(milliseconds);
+}
 
 function listedMessageIn(value: unknown): ListedMessage | undefined {
   const id = textAt(value, "id");
-  const received = textAt(value, "internalDate") ?? "";
   const labels = listAt(value, "labelIds", (label) =>
     typeof label === "string" ? label : undefined,
   );
-  return id && /^\d{1,15}$/.test(received) && labels !== undefined
-    ? { id, receivedAt: new Date(Number(received)), labels }
-    : undefined;
+  if (!id || labels === undefined) return undefined;
+  const internalDate = readAt(value, "internalDate");
+  if (internalDate !== undefined) {
+    return typeof internalDate === "string" && /^\d{1,15}$/.test(internalDate)
+      ? {
+          kind: "received",
+          id,
+          receivedAt: new Date(Number(internalDate)),
+          labels,
+        }
+      : undefined;
+  }
+  const datedAt = listedDateIn(value);
+  return datedAt === undefined
+    ? undefined
+    : { kind: "dated", id, datedAt, labels };
 }
 
 export type Conversation = {
@@ -202,7 +229,9 @@ const pageKeys = new Set([
 function searchPageIn(value: unknown): SearchPage | undefined {
   if (typeof value !== "object" || value === null || Array.isArray(value))
     return undefined;
-  if (!Object.keys(value).every((key) => pageKeys.has(key))) return undefined;
+  const keys = Object.keys(value);
+  if (keys.length > 0 && !keys.some((key) => pageKeys.has(key)))
+    return undefined;
   const conversations = listAt(value, "threads", (thread) =>
     conversationIn(thread, shownInSearch),
   );
@@ -235,10 +264,10 @@ export type Message = {
   readonly sender: { readonly domain: string; readonly proven: false };
 };
 
-function messageIn(
-  value: unknown,
-  { id, receivedAt }: ListedMessage,
-): Message | undefined {
+function messageIn(value: unknown, listed: ListedMessage): Message | undefined {
+  const { id } = listed;
+  const receivedAt =
+    listed.kind === "received" ? listed.receivedAt : listed.datedAt;
   const address = textAt(value, "sender") ?? "";
   const domain = /^[^\s@<>]+@([^\s@<>]+)$/.exec(address)?.[1];
   const subject = textAt(value, "subject");

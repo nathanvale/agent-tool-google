@@ -85,10 +85,10 @@ export async function checkLogin(request: LoginRequest): Promise<Login> {
     : login;
 }
 
-const isNew = ({ receivedAt, labels }: ListedMessage, since: Date): boolean =>
-  receivedAt >= since &&
-  !labels.includes("DRAFT") &&
-  (!labels.includes("SENT") || labels.includes("INBOX"));
+const isNew = (listed: ListedMessage, since: Date): boolean =>
+  (listed.kind === "dated" || listed.receivedAt >= since) &&
+  !listed.labels.includes("DRAFT") &&
+  (!listed.labels.includes("SENT") || listed.labels.includes("INBOX"));
 
 async function twice<T>(
   fetch: () => Promise<MailReply<T>>,
@@ -111,6 +111,9 @@ type Reading = {
   };
 };
 
+const skippedOnItem = (reason: Reason): boolean =>
+  reason === "unreadable reply" || reason === "permission missing";
+
 async function readMessage(
   { mail, found }: Reading,
   listed: ListedMessage,
@@ -121,7 +124,7 @@ async function readMessage(
     found.messages.push(message.value);
     return undefined;
   }
-  if (message.reason !== "unreadable reply") return message.reason;
+  if (!skippedOnItem(message.reason)) return message.reason;
   found.unreadable.push(listed.id);
   return undefined;
 }
@@ -131,13 +134,15 @@ async function readConversation(
   shown: Conversation,
 ): Promise<Reason | undefined> {
   const { mail, since, seen, found } = reading;
-  const conversation = shown.whole
+  const reply = shown.whole
     ? ({ kind: "fetched", value: shown } as const)
-    : await mail.conversation(shown.id);
-  if (conversation.kind === "gone") return undefined;
-  if (conversation.kind === "failed") return conversation.reason;
-  if (!conversation.value.whole) found.shortConversations += 1;
-  for (const listed of conversation.value.messages) {
+    : await twice(() => mail.conversation(shown.id));
+  if (reply.kind === "gone") return undefined;
+  if (reply.kind === "failed" && !skippedOnItem(reply.reason))
+    return reply.reason;
+  const conversation = reply.kind === "fetched" ? reply.value : shown;
+  if (!conversation.whole) found.shortConversations += 1;
+  for (const listed of conversation.messages) {
     if (!isNew(listed, since) || seen.has(listed.id)) continue;
     seen.add(listed.id);
     const reason = await readMessage(reading, listed);
