@@ -1,8 +1,8 @@
 # `agent-tool-google`
 
-Instructions for agents that use Google Workspace through Google's own command-line tool, and small functions for programs that run without an agent.
+Sets up two command-line tools for Google Workspace, Google's own `gwscli` and the community tool `gog`, and tells agents how to use them.
 
-This is the starting point. Neither exists yet.
+This is the starting point. It installs `gog` so far.
 
 Source packet: `https://github.com/nathanvale/agent-tool-google`
 
@@ -17,6 +17,7 @@ mise run setup
 ```
 
 Setup installs the pinned tools and packages. It signs in to nothing.
+Run other tools through mise, as in `mise exec -- gog --version`.
 
 Contributors: `mise exec -- bun run start --help` lists the commands; run `mise exec -- bun run check` before you push.
 
