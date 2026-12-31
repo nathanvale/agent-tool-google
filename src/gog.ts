@@ -1,4 +1,4 @@
-import { type Account, readAt } from "./account.ts";
+import type { Account } from "./account.ts";
 import {
   type Answer,
   type Computer,
@@ -6,6 +6,7 @@ import {
   accountAnswer,
   programAt,
   programPath,
+  readAt,
   type Reply,
   refusal,
   type RunProgram,

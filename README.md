@@ -39,6 +39,36 @@ First copy `account.example.toml` to `account.toml` in your settings folder and 
 
 From another folder, run `mise -C <this folder> run google:check`.
 
+## Read new mail from another repository
+
+For a program that runs without an agent. It reads through `gwscli` only, and it can't send, change or delete mail. Add this repository as a package from GitHub, pinned to a commit, then:
+
+```ts
+import { newMail, type RunProgram } from "agent-tool-google/new-mail";
+
+export async function readNew(run: RunProgram, known: ReadonlySet<string>) {
+  const mail = await newMail({
+    address: "you@example.com",
+    since: new Date("2026-12-20T09:30:00Z"),
+    known,
+    signal: AbortSignal.timeout(300_000),
+    run,
+  });
+  if (mail.kind !== "read") console.error(`Mail: ${mail.reason}`);
+  return mail.kind === "refused" ? [] : mail.messages;
+}
+```
+
+- **`run`** is your own way to start a program. It must use only the environment it is given, close the input, and give a null exit code when the program did not start or its output was cut.
+- **`read`** means every page was read. **`stopped early`** has what was found so far and a reason. **`refused`** has only a reason.
+- Save each message ID and pass them all back as `known`. The next read then fetches only the rest. Keep `since` where it is until a result says `read`.
+- `unreadable` lists messages that failed twice. `heldBack` counts mail Google won't show, and `shortConversations` counts conversations Google did not show in full.
+- Every `sender` says `proven: false`: nothing checks yet that the mail came from that domain.
+- `checkLogin({ address, run })` checks the login alone. `newMail` always does that first.
+- `gwscli` is looked up on the `PATH`. Pass `path` to name it, or `environment` to replace `process.env`.
+
+In tests, import from `agent-tool-google/new-mail/testing`. Spread `fakeGwscli({ address, messages })` into either call for made-up mail, and expect `await wrapperFaults(run)` to be `[]` to prove your `run`.
+
 Contributors: `mise exec -- bun run start --help` lists the commands; run `mise exec -- bun run check` before you push.
 
 Commit every path Bootstrap wrote, the `.claude/skills/` links included; "First commit" in `AGENTS.md` has the staging line.

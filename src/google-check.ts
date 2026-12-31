@@ -1,4 +1,5 @@
 import {
+  boundary,
   command,
   commonCauses,
   emptyInput,
@@ -6,10 +7,12 @@ import {
   stationDefaults,
   unchangedEffects,
 } from "agent-cli-kernel";
+import type { ProgramRequest, ProgramResult } from "agent-cli-kernel";
+import { programDetails } from "agent-cli-kernel/addons/programs";
 import { readAccount, settingsFolder, settingsVariable } from "./account.ts";
 import { checkGog } from "./gog.ts";
 import { checkGwscli } from "./gwscli.ts";
-import type { Answer, Computer } from "./program.ts";
+import type { Answer, Computer, RunProgram } from "./program.ts";
 
 const identity = "agent-tool-google.google-check";
 const works = "SUCCESS_UNCHANGED" satisfies keyof typeof commonCauses;
@@ -38,6 +41,29 @@ function lineOf(tool: (typeof tools)[number], answer: Answer): string {
     }
   }
 }
+
+const kernelRun =
+  (start: (request: ProgramRequest) => Promise<ProgramResult>): RunProgram =>
+  async ({ path, args, environment, timeLimitMilliseconds }) => {
+    const result = await start({
+      executable: boundary.path(path),
+      args,
+      environment,
+      timeoutMilliseconds: timeLimitMilliseconds,
+      outputLimitBytes: 1_048_576,
+      shutdownMilliseconds: 2_000,
+    });
+    if (result.kind === "not-started")
+      return { exitCode: null, stdout: "", stderr: "", timedOut: false };
+    const { stdout, stderr, exitCode } = result;
+    const whole = result.terminationConfirmed && !result.outputTruncated;
+    return {
+      exitCode: whole ? exitCode : null,
+      stdout,
+      stderr,
+      timedOut: programDetails(result)?.timedOut ?? false,
+    };
+  };
 
 export function googleCheck(computer: Computer) {
   return command({
@@ -112,7 +138,7 @@ export function googleCheck(computer: Computer) {
           .map(async (tool) => ({
             tool,
             answer: await checks[tool](
-              context.programs.inspect,
+              kernelRun(context.programs.inspect),
               computer,
               account,
             ),

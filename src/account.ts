@@ -1,6 +1,7 @@
 import { isAbsolute, join } from "node:path";
 import { readRootedFile } from "agent-cli-kernel/rooted-file";
 import { xdgBaseFolder } from "agent-cli-kernel/xdg-base";
+import { readAt } from "./program.ts";
 
 export type Account = {
   readonly address: string;
@@ -19,14 +20,6 @@ function parsed(bytes: Uint8Array): unknown {
     if (error instanceof SyntaxError) return undefined;
     throw error;
   }
-}
-
-export function readAt(value: unknown, key: string): unknown {
-  return typeof value === "object" &&
-    value !== null &&
-    Object.hasOwn(value, key)
-    ? Reflect.get(value, key)
-    : undefined;
 }
 
 type Environment = Readonly<Record<string, string | undefined>>;
