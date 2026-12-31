@@ -33,6 +33,11 @@ test("google check runs from any folder, reads the account from the home folder 
   }
 });
 
+test("src/cli.ts builds a contract the kernel accepts, and exports nothing", async () => {
+  const entry: object = await import("../src/cli.ts");
+  expect(Object.keys(entry)).toEqual([]);
+});
+
 test("importing src/cli.ts with a command's arguments prints nothing and exits 0, where running it runs that command", () => {
   const elsewhere = testFolder("cli-");
   try {
