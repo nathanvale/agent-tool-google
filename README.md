@@ -62,12 +62,12 @@ export async function readNew(run: RunProgram, known: ReadonlySet<string>) {
 - **`run`** is your own way to start a program. It must use only the environment it is given, close the input, stop the program at the time limit it is given and set `timedOut`, and give a null exit code when the program did not start or its output was cut.
 - **`read`** means every page was read. **`stopped early`** has what was found so far and a reason. **`refused`** has only a reason.
 - Save each message ID and pass them all back as `known`. The next read then fetches only the rest. Keep `since` where it is until a result says `read`, then move `since` to the time that read started or earlier, never to when it ended.
-- `unreadable` lists messages that failed twice or were refused for missing permission. `heldBack` counts mail Google won't show, and `shortConversations` counts conversations Google did not show in full or whose full read was refused for missing permission or failed twice.
+- `unreadable` lists messages that failed twice or were refused for missing permission. `heldBack` counts mail Google won't show, and `shortConversations` counts conversations Google did not show in full or whose full read was refused for missing permission or failed twice. When any of the three is not empty or zero, tell the owner: once `since` moves, later reads may not go back for that mail.
 - Every `sender` says `proven: false`: nothing checks yet that the mail came from that domain.
 - `checkLogin({ address, run })` checks the login alone. `newMail` always does that first.
 - `gwscli` is looked up on the `PATH`. Pass `path` to name it, or `environment` to replace `process.env`.
 
-In tests, import from `agent-tool-google/new-mail/testing`. Spread `fakeGwscli({ address, messages })` into either call for made-up mail, and expect `await wrapperFaults(run)` to be `[]` to prove your `run`.
+In tests, import from `agent-tool-google/new-mail/testing`. Spread `fakeGwscli({ address, messages })` into either call for made-up mail (add `internalDate: true` for replies that carry that field), and expect `await wrapperFaults(run)` to be `[]` to prove your `run`.
 
 Contributors: `mise exec -- bun run start --help` lists the commands; run `mise exec -- bun run check` before you push.
 
