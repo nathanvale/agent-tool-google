@@ -226,6 +226,57 @@ describe("long conversations", () => {
     });
   });
 
+  test("one that is still short reads fetched messages plus any shown in search", async () => {
+    const { result } = await read({
+      messages: [
+        mail("m1", { conversation: "long" }),
+        mail("m2", { conversation: "long" }),
+      ],
+      answer: (call) =>
+        call.includes("search_threads")
+          ? json({
+              threads: [{ id: "long", messageCount: 3, messages: [listed] }],
+            })
+          : answerWhen(
+              "get_thread",
+              json({
+                id: "long",
+                messageCount: 3,
+                messages: [{ ...listed, id: "m2" }],
+              }),
+            )(call),
+    });
+    expect(result).toMatchObject({
+      kind: "read",
+      shortConversations: 1,
+      messages: [{ id: "m2" }, { id: "m1" }],
+    });
+    const fetchedAt = after(500);
+    const sameId = await read({
+      messages: [mail("m1", { conversation: "long" })],
+      answer: (call) =>
+        call.includes("search_threads")
+          ? json({
+              threads: [{ id: "long", messageCount: 3, messages: [listed] }],
+            })
+          : answerWhen(
+              "get_thread",
+              json({
+                id: "long",
+                messageCount: 3,
+                messages: [
+                  { id: "m1", internalDate: String(fetchedAt.getTime()) },
+                ],
+              }),
+            )(call),
+    });
+    expect(sameId.result).toMatchObject({
+      kind: "read",
+      shortConversations: 1,
+      messages: [{ id: "m1", receivedAt: fetchedAt }],
+    });
+  });
+
   test("five messages with no count are read whole, and four are not", async () => {
     const readsWhole = async (count: number) => {
       const messages = ids(count).map((id) => ({ ...listed, id }));
@@ -326,6 +377,7 @@ describe("a read that fails", () => {
   test("for one message only is tried twice, then names that message", async () => {
     for (const reply of [
       failing("INVALID_ARGUMENT"),
+      failing("404"),
       json({ id: "other", sender: address }),
     ]) {
       expect(await triesOf(reply, 1)).toMatchObject({
@@ -344,16 +396,16 @@ describe("a read that fails", () => {
   });
 
   test("because a message was deleted in between is no failure", async () => {
-    expect(
-      await triesOf(failing("Requested entity was not found."), 2),
-    ).toEqual({
-      tries: 1,
-      result: {
-        kind: "read",
-        ...nothing,
-        messages: [expect.objectContaining({ id: "good" })],
-      },
-    });
+    for (const stderr of ["Requested entity was not found.", "NOT_FOUND"]) {
+      expect(await triesOf(failing(stderr), 2)).toEqual({
+        tries: 1,
+        result: {
+          kind: "read",
+          ...nothing,
+          messages: [expect.objectContaining({ id: "good" })],
+        },
+      });
+    }
   });
 });
 

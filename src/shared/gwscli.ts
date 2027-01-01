@@ -57,7 +57,7 @@ const failures: readonly (readonly [Reason | "gone", RegExp])[] = [
     "could not reach Google",
     /no such host|connection|network|timed? ?out|deadline.?exceeded|unavailable|\b50[234]\b/i,
   ],
-  ["gone", /requested entity was not found|\bNOT_FOUND\b|\b404\b/i],
+  ["gone", /requested entity was not found|\bNOT_FOUND\b/i],
 ];
 
 function failureOf(reply: Reply): Reason | "gone" {

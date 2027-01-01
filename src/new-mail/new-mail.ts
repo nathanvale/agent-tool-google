@@ -129,6 +129,19 @@ async function readMessage(
   return undefined;
 }
 
+function listedIn(
+  conversation: Conversation,
+  shown: Conversation,
+): readonly ListedMessage[] {
+  if (conversation.whole || conversation === shown)
+    return conversation.messages;
+  const ids = new Set(conversation.messages.map(({ id }) => id));
+  return [
+    ...conversation.messages,
+    ...shown.messages.filter(({ id }) => !ids.has(id)),
+  ];
+}
+
 async function readConversation(
   reading: Reading,
   shown: Conversation,
@@ -142,7 +155,7 @@ async function readConversation(
     return reply.reason;
   const conversation = reply.kind === "fetched" ? reply.value : shown;
   if (!conversation.whole) found.shortConversations += 1;
-  for (const listed of conversation.messages) {
+  for (const listed of listedIn(conversation, shown)) {
     if (!isNew(listed, since) || seen.has(listed.id)) continue;
     seen.add(listed.id);
     const reason = await readMessage(reading, listed);

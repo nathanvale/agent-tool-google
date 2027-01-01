@@ -69,7 +69,8 @@ The three mail commands New mail may run.
 
 **New mail**:
 What a program in another repository reads through `agent-tool-google/new-mail`:
-messages received since a moment that it does not have yet.
+messages received since `since` that it does not have yet. A message whose reply
+has no received time is returned even when its own date is before `since`.
 
 **Page**:
 `skills/google/SKILL.md`, which tells agents how to use both tools.
