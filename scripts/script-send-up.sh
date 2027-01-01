@@ -83,13 +83,23 @@ trap 'on_interrupt 129' HUP
 trap 'on_interrupt 143' TERM
 
 for cut_off in "${TMPDIR:-/tmp}"/agent-tool-google.*; do
-  [ -d "$cut_off" ] && [ ! -L "$cut_off" ] && [ -O "$cut_off" ] || continue
+  [ -d "$cut_off" ] && [ ! -L "$cut_off" ] && [ -O "$cut_off" ] && [ -f "$cut_off/send-up.pid" ] || continue
+  cut_off_pid=$(cat "$cut_off/send-up.pid") || continue
+  case "$cut_off_pid" in
+    "" | *[!0-9]*) continue ;;
+  esac
+  if kill -0 "$cut_off_pid" 2>/dev/null; then
+    case "$(ps -p "$cut_off_pid" -o command= 2>/dev/null)" in
+      "" | *script-send-up.sh*) continue ;;
+    esac
+  fi
   rm -rf "$cut_off" || die "Could not remove a sign-in left by an earlier send up: $cut_off. Delete that folder, then try again."
   echo "Removed what an earlier send up left when it was cut off. If you did not start it, remove its permission at https://myaccount.google.com/connections."
 done
 
 tmp_dir=$(mktemp -d "${TMPDIR:-/tmp}/agent-tool-google.XXXXXX") || die "Could not create a temporary folder."
 chmod 700 "$tmp_dir" || die "Could not restrict permissions on the temporary folder."
+printf '%s\n' "$$" > "$tmp_dir/send-up.pid" || die "Could not mark the temporary folder."
 
 (cd "$repo_root" && bun run --silent start script check "$name") >/dev/null || die "Script check failed. Fix the script before sending it up."
 
