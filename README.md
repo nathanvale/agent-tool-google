@@ -69,8 +69,6 @@ export async function readNew(run: RunProgram, known: ReadonlySet<string>) {
 
 In tests, import from `agent-tool-google/new-mail/testing`. Spread `fakeGwscli({ address, messages })` into either call for made-up mail (add `internalDate: true` for replies that carry that field), and expect `await wrapperFaults(run)` to be `[]` to prove your `run`.
 
-Small scripts that run in your own Google account, and how to send one up: [Google scripts](docs/google-scripts.md).
-
 Contributors: `mise exec -- bun run start --help` lists the commands; run `mise exec -- bun run check` before you push.
 
 Commit every path Bootstrap wrote, the `.claude/skills/` links included; "First commit" in `AGENTS.md` has the staging line.

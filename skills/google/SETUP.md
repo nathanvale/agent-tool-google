@@ -30,6 +30,10 @@ Agents may use it until 31 January 2027. After that it is for a person, or a scr
 2. Give `gog` the client file with `gog auth credentials`, under the client name in `account.toml`.
 3. Sign in with `gog auth add`, using the same client name and asking for only what you need. Its help lists the choices.
 
+## Google scripts
+
+Small scripts that run in your own Google account with no AI in them. Only you send one up: follow [Google scripts](../../docs/google-scripts.md).
+
 ## Undo
 
 - `gwscli auth logout`, or `gog auth remove`.
