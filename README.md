@@ -83,7 +83,7 @@ To send **Save mail** up and switch it on:
 2. In that Cloud project, make a second OAuth client of type **Desktop app**, not marked for an AI agent, and download its client file. The client file is a secret: keep it outside any repository.
 3. Copy `save-mail.example.toml` to `<settings folder>/scripts/save-mail.toml` and fill in `search`, `folder` and `days`.
 4. Run `mise run script:check save-mail` and check what it prints.
-5. Run `mise run script:send-up save-mail <client file>`, read the accesses and settings it prints, type `yes`, and sign in through the browser. It saves the script ID under `<state folder>/scripts/save-mail.json` (`AGENT_TOOL_GOOGLE_STATE_HOME` or `agent-tool-google` inside `XDG_STATE_HOME`) and signs out when done.
+5. Run `mise run script:send-up save-mail <client file>` with the full path to your client file (because `mise` runs the task from another folder), read the accesses and settings it prints, type `yes`, and sign in through the browser. It saves the script ID under `<state folder>/scripts/save-mail.json` (`~/.local/state/agent-tool-google`, or `agent-tool-google` inside `XDG_STATE_HOME`, or `AGENT_TOOL_GOOGLE_STATE_HOME`). Signing out removes the login from the computer; the permission itself can be removed at `https://myaccount.google.com/connections`.
 6. Open the script address it prints, run `saveMail` once and allow the two accesses, then open **Triggers**, click **Add Trigger**, and choose `saveMail`, time-driven, every hour.
 
 Contributors: `mise exec -- bun run start --help` lists the commands; run `mise exec -- bun run check` before you push.

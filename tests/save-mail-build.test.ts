@@ -27,6 +27,7 @@ describe("Save mail build and manifest", () => {
     const built = buildSaveMail(defaultSettings);
     const manifest: unknown = JSON.parse(built.manifestJson);
     expect(manifest).toEqual({
+      timeZone: "Etc/UTC",
       runtimeVersion: "V8",
       exceptionLogging: "NONE",
       oauthScopes: [

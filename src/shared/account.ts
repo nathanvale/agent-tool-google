@@ -13,7 +13,7 @@ const limitBytes = 65_536;
 const addressShape = /^[^\s@]+@[^\s@]+$/;
 const clientShape = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/;
 
-function parsed(bytes: Uint8Array): unknown {
+export function readSettings(bytes: Uint8Array): unknown {
   try {
     return Bun.TOML.parse(bytes);
   } catch (error) {
@@ -47,7 +47,7 @@ export function readAccount(folder: string): Account | undefined {
   const file = join(folder, "account.toml");
   const read = readRootedFile(folder, file, limitBytes);
   if (read.kind !== "read") return undefined;
-  const settings = parsed(read.bytes);
+  const settings = readSettings(read.bytes);
   const address = readAt(settings, "address");
   const gogClient = readAt(settings, "gog_client");
   const gogProgram = readAt(settings, "gog_program") ?? "gog";

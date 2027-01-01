@@ -109,14 +109,16 @@ The command `mise run script:check <name>` (`script check <name>`): it runs a
 built Google script on made-up services and lists every access it asks for.
 
 **Script prepare**:
-The command `script prepare <name> <folder>`: it reads a Google script's
-settings, builds `Code.js` and `appsscript.json` into an empty folder, and
-lists its accesses and settings.
+The command `script prepare <name>`: it reads a Google script's settings, builds
+`Code.js` and `appsscript.json` without writing files, and returns their text
+along with its accesses and settings.
 
 **Send up**:
 The manual task `mise run script:send-up <name> <client file>`: it checks and
 prepares a Google script, asks the owner to confirm, signs in through the
-browser, pushes the script to Google Apps Script, and signs out.
+browser, pushes the script to Google Apps Script, and signs out. Signing out
+removes the login from the computer; the permission itself can be removed at
+`https://myaccount.google.com/connections`.
 
 **Settings folder**:
 The folder that holds `account.toml` and `scripts/<name>.toml`.
@@ -127,8 +129,8 @@ folder.
 
 **State folder**:
 The folder that holds a Google script's saved script ID (`scripts/<name>.json`),
-set by `AGENT_TOOL_GOOGLE_STATE_HOME` or `agent-tool-google` inside
-`XDG_STATE_HOME`.
+usually `~/.local/state/agent-tool-google`, or `agent-tool-google` inside
+`XDG_STATE_HOME`, or set by `AGENT_TOOL_GOOGLE_STATE_HOME`.
 
 **Wrapper**:
 The caller's own function that starts a Program for New mail.

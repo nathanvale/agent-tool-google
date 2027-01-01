@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, setDefaultTimeout, test } from "bun:test";
-import { existsSync, readFileSync, rmSync } from "node:fs";
+import { chmodSync, existsSync, readFileSync, rmSync } from "node:fs";
+import { join } from "node:path";
 import {
   clientSecret,
   createSendUpRun,
@@ -12,9 +13,17 @@ setDefaultTimeout(60_000);
 
 const roots: string[] = [];
 afterEach(() => {
-  for (const root of roots.splice(0))
+  for (const root of roots.splice(0)) {
+    const scriptsState = join(root, "state", "scripts");
+    if (existsSync(scriptsState)) chmodSync(scriptsState, 0o700);
     rmSync(root, { recursive: true, force: true });
+  }
 });
+
+const stoppedMessage =
+  "Stopped. Something may already be in your Google account. Look at https://script.google.com before you run this again.";
+const failedCreateMessage =
+  "Google did not confirm the new script, but it may have been made. Look at https://script.google.com before you run this again.";
 
 describe("script:send-up", () => {
   test("1. refuses when not in a terminal and runs no program", () => {
@@ -29,7 +38,7 @@ describe("script:send-up", () => {
     expect(harness.leftoverTmp()).toEqual([]);
   });
 
-  test("refuses unknown script name and missing client file without running programs", async () => {
+  test("refuses unknown script name, relative client path, and missing client file without running programs", async () => {
     const harness = createSendUpRun(roots, { clientFileContent: null });
     const unknown = await runInTerminal(
       ["unknown-script", harness.clientFile],
@@ -37,6 +46,14 @@ describe("script:send-up", () => {
     );
     expect(unknown.exitCode, unknown.output).toBe(1);
     expect(unknown.output).toContain("save-mail");
+    expect(harness.calls()).toEqual([]);
+
+    const relativeClient = await runInTerminal(
+      ["save-mail", "relative/client.json"],
+      harness.environment,
+    );
+    expect(relativeClient.exitCode, relativeClient.output).toBe(1);
+    expect(relativeClient.output).toContain("full path");
     expect(harness.calls()).toEqual([]);
 
     const missingClient = await runInTerminal(
@@ -74,6 +91,29 @@ describe("script:send-up", () => {
     },
   );
 
+  test("2b. prints accesses, settings and built code path before asking for confirmation", async () => {
+    const harness = createSendUpRun(roots);
+    const result = await runInTerminal(
+      ["save-mail", harness.clientFile],
+      harness.environment,
+      { onPrompt: { kind: "line", value: "no" } },
+    );
+    expect(result.exitCode, result.output).toBe(1);
+    expect(result.outputBeforePrompt).toContain(
+      "Read all your mail. Cannot send, change or delete it.",
+    );
+    expect(result.outputBeforePrompt).toContain(
+      "CAREFUL: Make, change and delete files in Drive, but only files it made itself.",
+    );
+    expect(result.outputBeforePrompt).toContain("Settings:");
+    expect(result.outputBeforePrompt).toContain(
+      "search: from:billing@example.com has:attachment",
+    );
+    expect(result.outputBeforePrompt).toContain("folder: Saved Mail");
+    expect(result.outputBeforePrompt).toContain("days: 60");
+    expect(result.outputBeforePrompt).toContain("Built code:");
+  });
+
   test("3. yes on first run logs in, creates, pushes in order, saves ID, prints address, and pushes exact 3 files", async () => {
     const harness = createSendUpRun(roots);
     const result = await runInTerminal(
@@ -94,6 +134,7 @@ describe("script:send-up", () => {
     ]);
     const saved: unknown = JSON.parse(readFileSync(harness.stateFile, "utf8"));
     expect(saved).toMatchObject({ scriptId: "script_id_12345" });
+    expect(result.output).toContain("Built code:");
     expect(result.output).toContain(
       "https://script.google.com/d/script_id_12345/edit",
     );
@@ -131,20 +172,16 @@ describe("script:send-up", () => {
   test.each([
     ["login exits 1", { login: "exit 1" }, "Login failed."],
     ["login exits 0 with no auth file", { login: "exit 0" }, "Login failed."],
-    [
-      "create exits 1",
-      { create: "exit 1" },
-      "Could not create the Google script.",
-    ],
+    ["create exits 1", { create: "exit 1" }, failedCreateMessage],
     [
       "create exits 0 with bad json",
       { create: 'printf "not json\\n"; exit 0' },
-      "Could not read a valid script ID",
+      failedCreateMessage,
     ],
     [
       "create exits 0 with invalid id",
       { create: 'printf \'{"scriptId":"bad/id"}\\n\'; exit 0' },
-      "Could not read a valid script ID",
+      failedCreateMessage,
     ],
     ["push exits 1", { push: "exit 1" }, "Could not push the Google script."],
     [
@@ -167,7 +204,7 @@ describe("script:send-up", () => {
     },
   );
 
-  test("5b. Ctrl-C during login fails and leaves no temporary folder, login or settings", async () => {
+  test("5b. Ctrl-C during login fails with Cancelled and leaves no temporary folder", async () => {
     const harness = createSendUpRun(roots, {
       clasp: {
         login:
@@ -179,14 +216,85 @@ describe("script:send-up", () => {
       harness.environment,
       {
         onPrompt: { kind: "line", value: "yes" },
-        onLoginPid: (childPid, shellPid) => {
-          process.kill(shellPid, "SIGINT");
-          process.kill(childPid, "SIGINT");
+        onSignal: {
+          pattern: /LOGIN_PID=(\d+)/,
+          send: (childPid, shellPid) => {
+            process.kill(shellPid, "SIGINT");
+            process.kill(childPid, "SIGINT");
+          },
         },
       },
     );
     expect(result.exitCode, result.output).toBe(130);
     expect(result.output).toContain("Cancelled. Nothing was sent.");
+    expect(harness.leftoverTmp()).toEqual([]);
+  });
+
+  test.each([
+    [
+      "Ctrl-C during create",
+      { clasp: { create: 'printf "STOP_PID=%s\\n" "$$" >&2; exec sleep 30' } },
+      "SIGINT",
+      130,
+    ],
+    [
+      "Ctrl-C during push",
+      {
+        existingState: JSON.stringify({
+          scriptId: "existing_id_99",
+          sentUpAt: "2026-12-20T00:00:00.000Z",
+        }),
+        clasp: { push: 'printf "STOP_PID=%s\\n" "$$" >&2; exec sleep 30' },
+      },
+      "SIGINT",
+      130,
+    ],
+    [
+      "SIGHUP during create",
+      { clasp: { create: 'printf "STOP_PID=%s\\n" "$$" >&2; exec sleep 30' } },
+      "SIGHUP",
+      129,
+    ],
+  ] as const)(
+    "5c. %s warns something may be in Google account and cleans up",
+    async (_label, options, signal, expectedCode) => {
+      const harness = createSendUpRun(roots, options);
+      const result = await runInTerminal(
+        ["save-mail", harness.clientFile],
+        harness.environment,
+        {
+          onPrompt: { kind: "line", value: "yes" },
+          onSignal: {
+            pattern: /STOP_PID=(\d+)/,
+            send: (childPid, shellPid) => {
+              process.kill(shellPid, signal);
+              process.kill(childPid, signal);
+            },
+          },
+        },
+      );
+      expect(result.exitCode, result.output).toBe(expectedCode);
+      expect(result.output).toContain(stoppedMessage);
+      expect(result.output).not.toContain("Cancelled. Nothing was sent.");
+      expect(harness.leftoverTmp()).toEqual([]);
+    },
+  );
+
+  test("5f. unwritable state folder fails before sign-in", async () => {
+    const harness = createSendUpRun(roots, { unwritableState: true });
+    const result = await runInTerminal(
+      ["save-mail", harness.clientFile],
+      harness.environment,
+      { onPrompt: { kind: "line", value: "yes" } },
+    );
+    expect(result.exitCode, result.output).toBe(1);
+    expect(result.output).toContain("State folder");
+    expect(harness.calls().some((line) => line.startsWith("clasp "))).toBe(
+      false,
+    );
+    expect(harness.calls().some((line) => line.startsWith("browser "))).toBe(
+      false,
+    );
     expect(harness.leftoverTmp()).toEqual([]);
   });
 

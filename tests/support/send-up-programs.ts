@@ -1,4 +1,5 @@
 import {
+  chmodSync,
   existsSync,
   mkdirSync,
   readdirSync,
@@ -29,6 +30,7 @@ type HarnessOptions = {
   readonly settings?: string | null;
   readonly clientFileContent?: string | null;
   readonly existingState?: string;
+  readonly unwritableState?: boolean;
   readonly clasp?: ClaspBehavior;
   readonly checkFails?: boolean;
 };
@@ -36,6 +38,11 @@ type HarnessOptions = {
 type TerminalPrompt =
   | { readonly kind: "line"; readonly value: string }
   | { readonly kind: "eof" };
+
+type SignalTrigger = {
+  readonly pattern: RegExp;
+  readonly send: (childPid: number, shellPid: number) => void;
+};
 
 export function createSendUpRun(roots: string[], options: HarnessOptions = {}) {
   const root = testFolder("script-send-up-");
@@ -80,6 +87,11 @@ export function createSendUpRun(roots: string[], options: HarnessOptions = {}) {
       join(stateHome, "scripts", "save-mail.json"),
       options.existingState,
     );
+  }
+  if (options.unwritableState === true) {
+    const scriptsState = join(stateHome, "scripts");
+    mkdirSync(scriptsState, { recursive: true });
+    chmodSync(scriptsState, 0o500);
   }
 
   writeProgram(join(programs, "open"), `echo "browser $*" >> "${logFile}"`);
@@ -158,10 +170,6 @@ exec "${process.execPath}" "$@"`,
   };
 
   return {
-    root,
-    configHome,
-    stateHome,
-    tmpRoot,
     clientFile,
     settingsFile: join(configHome, "scripts", "save-mail.toml"),
     stateFile: join(stateHome, "scripts", "save-mail.json"),
@@ -205,14 +213,16 @@ export async function runInTerminal(
   environment: Record<string, string>,
   actions: {
     readonly onPrompt?: TerminalPrompt;
-    readonly onLoginPid?: (childPid: number, shellPid: number) => void;
+    readonly onSignal?: SignalTrigger;
   } = {},
 ) {
   const chunks: string[] = [];
   let promptSent = false;
+  let outputBeforePrompt = "";
   let signalSent = false;
   let procPid: number | undefined;
   const decoder = new TextDecoder();
+  const promptMarker = "Type yes to send this to your Google account:";
   const term = new Bun.Terminal({
     cols: 120,
     rows: 40,
@@ -220,20 +230,22 @@ export async function runInTerminal(
       const piece = decoder.decode(data, { stream: true });
       chunks.push(piece);
       const joined = chunks.join("");
-      if (
-        !promptSent &&
-        actions.onPrompt !== undefined &&
-        joined.includes("Type yes to send this to your Google account:")
-      ) {
-        promptSent = true;
-        if (actions.onPrompt.kind === "eof") terminal.write("\x04");
-        else terminal.write(`${actions.onPrompt.value}\n`);
+      const promptIndex = joined.indexOf(promptMarker);
+      if (!promptSent && promptIndex !== -1) {
+        outputBeforePrompt = joined
+          .slice(0, promptIndex)
+          .replaceAll("\r\n", "\n");
+        if (actions.onPrompt !== undefined) {
+          promptSent = true;
+          if (actions.onPrompt.kind === "eof") terminal.write("\x04");
+          else terminal.write(`${actions.onPrompt.value}\n`);
+        }
       }
-      if (!signalSent && actions.onLoginPid !== undefined) {
-        const match = /LOGIN_PID=(\d+)/.exec(joined);
+      if (!signalSent && actions.onSignal !== undefined) {
+        const match = actions.onSignal.pattern.exec(joined);
         if (match?.[1] !== undefined && procPid !== undefined) {
           signalSent = true;
-          actions.onLoginPid(Number(match[1]), procPid);
+          actions.onSignal.send(Number(match[1]), procPid);
         }
       }
     },
@@ -250,6 +262,7 @@ export async function runInTerminal(
     return {
       exitCode,
       output: chunks.join("").replaceAll("\r\n", "\n"),
+      outputBeforePrompt,
     };
   } finally {
     term.close();

@@ -60,6 +60,7 @@ export function buildSaveMail(settings: SaveMailSettings): GoogleScriptFiles {
     "}",
   ].join("\n");
   const manifest = {
+    timeZone: "Etc/UTC",
     runtimeVersion: "V8",
     exceptionLogging: "NONE",
     oauthScopes: [...saveMailAccess],
