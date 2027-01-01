@@ -107,18 +107,18 @@ describe("Save mail", () => {
         failed: 0,
         finished: true,
       });
-      expect(
-        fake
-          .filesInFolder(folderId ?? "")
-          .filter((file) => file.name === "msg-bin-1.eml").length,
-        rawFormat,
-      ).toBe(1);
+      const secondFiles = fake
+        .filesInFolder(folderId ?? "")
+        .filter((file) => file.name === "msg-bin-1.eml");
+      expect(secondFiles.length, rawFormat).toBe(1);
+      expect(secondFiles[0]?.trashed, rawFormat).toBe(false);
     }
   });
 
-  test("2. bins a saved message 61 days old with days: 60, and neither restores nor re-saves it on the next run", () => {
+  test("2. bins a saved message 61 days old with days: 60, keeps newer ones unbinned, and neither restores nor re-saves it on the next run", () => {
     const rawBytes = emlWithPdfAndAllBytes();
     const receivedMs = baseNowMs - 59 * dayMs;
+    const freshMs = baseNowMs - 10 * dayMs;
     const fake = fakeGoogle({
       nowMs: baseNowMs,
       messages: [
@@ -127,13 +127,18 @@ describe("Save mail", () => {
           internalDateMs: receivedMs,
           rawBytes,
         },
+        {
+          id: "msg-fresh-1",
+          internalDateMs: freshMs,
+          rawBytes,
+        },
       ],
     });
 
     const first = runWith(fake, { ...defaultSettings, days: 60 });
     expect(first).toEqual({
       at: "2026-12-20T12:00:00.000Z",
-      saved: 1,
+      saved: 2,
       failed: 0,
       finished: true,
     });
@@ -148,6 +153,11 @@ describe("Save mail", () => {
       .filter((file) => file.name === "msg-age-1.eml");
     expect(afterBin.length).toBe(1);
     expect(afterBin[0]?.trashed).toBe(true);
+    const freshAfterBin = fake
+      .filesInFolder(folderId)
+      .filter((file) => file.name === "msg-fresh-1.eml");
+    expect(freshAfterBin.length).toBe(1);
+    expect(freshAfterBin[0]?.trashed).toBe(false);
 
     const third = runWith(fake, { ...defaultSettings, days: 60 });
     expect(third?.saved).toBe(0);
@@ -156,6 +166,11 @@ describe("Save mail", () => {
       .filter((file) => file.name === "msg-age-1.eml");
     expect(afterThird.length).toBe(1);
     expect(afterThird[0]?.trashed).toBe(true);
+    const freshAfterThird = fake
+      .filesInFolder(folderId)
+      .filter((file) => file.name === "msg-fresh-1.eml");
+    expect(freshAfterThird.length).toBe(1);
+    expect(freshAfterThird[0]?.trashed).toBe(false);
   });
 
   test("3. sees both a message on page 2 of Gmail and a saved file on page 2 of Drive", () => {
@@ -246,6 +261,8 @@ describe("Save mail", () => {
       failed: 1,
       finished: true,
     });
+    const folderId = fake.state.properties.get("saveMailFolderId") ?? "";
+    expect(fake.readLastRunMark(folderId)).toEqual(first);
 
     const second = runWith(fake);
     expect(second).toEqual({
@@ -254,6 +271,7 @@ describe("Save mail", () => {
       failed: 0,
       finished: true,
     });
+    expect(fake.readLastRunMark(folderId)).toEqual(second);
   });
 
   test("5. never changes a file the script did not make in the same folder", () => {
@@ -311,6 +329,8 @@ describe("Save mail", () => {
       failed: 0,
       finished: false,
     });
+    const folderId = fake.state.properties.get("saveMailFolderId") ?? "";
+    expect(fake.readLastRunMark(folderId)).toEqual(first);
 
     const second = runWith(fake);
     expect(second).toEqual({
@@ -319,6 +339,7 @@ describe("Save mail", () => {
       failed: 0,
       finished: true,
     });
+    expect(fake.readLastRunMark(folderId)).toEqual(second);
   });
 
   test("7. changes nothing when another run holds the script lock", () => {
@@ -400,5 +421,46 @@ describe("Save mail", () => {
     expect(() => runWith(fake)).toThrow("missing files array");
     expect(fake.readLastRunMark("folder-1")).toEqual(oldMark);
     expect(fake.state.lockStats).toEqual({ acquired: 1, released: 1 });
+  });
+
+  test("treats a Gmail page with no messages and a numeric resultSizeEstimate as empty, follows nextPageToken, and fails with neither", () => {
+    const raw = emlWithPdfAndAllBytes();
+    const fake = fakeGoogle({
+      nowMs: baseNowMs,
+      messages: [
+        { id: "msg-page-2", internalDateMs: baseNowMs - dayMs, rawBytes: raw },
+      ],
+      overrideGmailList: (params) => {
+        if (params.pageToken === undefined)
+          return { resultSizeEstimate: 5, nextPageToken: "page-2" };
+        if (params.pageToken === "page-2")
+          return {
+            messages: [{ id: "msg-page-2" }],
+            resultSizeEstimate: 5,
+            nextPageToken: "page-3",
+          };
+        return { resultSizeEstimate: 5 };
+      },
+    });
+
+    const mark = runWith(fake);
+    expect(mark).toEqual({
+      at: "2026-12-20T12:00:00.000Z",
+      saved: 1,
+      failed: 0,
+      finished: true,
+    });
+    const folderId = fake.state.properties.get("saveMailFolderId") ?? "";
+    expect(
+      fake
+        .filesInFolder(folderId)
+        .filter((file) => file.name === "msg-page-2.eml").length,
+    ).toBe(1);
+
+    const broken = fakeGoogle({
+      nowMs: baseNowMs,
+      overrideGmailList: () => ({}),
+    });
+    expect(() => runWith(broken)).toThrow("missing messages array");
   });
 });

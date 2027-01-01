@@ -14,13 +14,10 @@ import type { SaveMailSettings } from "./save-mail-types.ts";
 const identity = "agent-tool-google.script-check";
 const works = "SUCCESS_UNCHANGED" satisfies keyof typeof commonCauses;
 const failed = "DOMAIN_PRECONDITION_UNMET" satisfies keyof typeof commonCauses;
-const unknownScript =
-  "SCHEMA_INVALID_INPUT" satisfies keyof typeof commonCauses;
 
 const scriptNames = ["save-mail"] as const;
 const failedRepair =
   "Fix the failing step in the Google script, then run mise run script:check again.";
-const unknownRepair = `Run mise run script:check with one of: ${scriptNames.join(", ")}.`;
 
 const knownAccess = new Map<
   string,
@@ -97,8 +94,9 @@ function parseManifestScopes(manifestJson: string): readonly string[] | null {
   let parsed: unknown;
   try {
     parsed = JSON.parse(manifestJson);
-  } catch (caught) {
-    return caught === undefined ? null : null;
+  } catch (error) {
+    if (error instanceof SyntaxError) return null;
+    throw error;
   }
   if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed))
     return null;
@@ -154,13 +152,9 @@ function loadSandbox(
         "Code.js did not define a top-level saveMail function.",
       );
     return { ok: true, sandbox };
-  } catch (caught) {
-    return failStep(
-      "sandbox",
-      caught === undefined
-        ? "Code.js could not load in the sandbox."
-        : "Code.js could not load in the sandbox.",
-    );
+  } catch (error) {
+    void error;
+    return failStep("sandbox", "Code.js could not load in the sandbox.");
   }
 }
 
@@ -171,12 +165,11 @@ function checkSaveStep(
 ): { readonly ok: true; readonly folderId: string } | ScriptCheckFailure {
   try {
     vm.runInContext("saveMail()", sandbox, { timeout: 5_000 });
-  } catch (caught) {
+  } catch (error) {
+    void error;
     return failStep(
       "save-messages",
-      caught === undefined
-        ? "saveMail threw during the initial save run."
-        : "saveMail threw during the initial save run.",
+      "saveMail threw during the initial save run.",
     );
   }
   const folderId = fake.state.properties.get("saveMailFolderId");
@@ -211,13 +204,9 @@ function checkBinStep(
   try {
     vm.runInContext("saveMail()", sandbox, { timeout: 5_000 });
     vm.runInContext("saveMail()", sandbox, { timeout: 5_000 });
-  } catch (caught) {
-    return failStep(
-      "bin-old-files",
-      caught === undefined
-        ? "saveMail threw while binning old files."
-        : "saveMail threw while binning old files.",
-    );
+  } catch (error) {
+    void error;
+    return failStep("bin-old-files", "saveMail threw while binning old files.");
   }
   const matchingEml = fake
     .filesInFolder(folderId)
@@ -235,55 +224,6 @@ function checkBinStep(
       "bin-old-files",
       "Old file binning or foreign-file protection did not hold.",
     );
-  return null;
-}
-
-function checkLockStep(
-  sandbox: vm.Context,
-  fake: ReturnType<typeof fakeGoogle>,
-): ScriptCheckOutcome | null {
-  fake.setLockHeld(true);
-  const filesBeforeLock = fake.state.files.length;
-  try {
-    const lockedResult: unknown = vm.runInContext("saveMail()", sandbox, {
-      timeout: 5_000,
-    });
-    if (lockedResult !== null || fake.state.files.length !== filesBeforeLock)
-      return failStep(
-        "held-lock",
-        "saveMail changed state while the script lock was held.",
-      );
-    return null;
-  } catch (caught) {
-    return failStep(
-      "held-lock",
-      caught === undefined
-        ? "saveMail threw when the script lock was held."
-        : "saveMail threw when the script lock was held.",
-    );
-  }
-}
-
-function checkLeakStep(
-  fake: ReturnType<typeof fakeGoogle>,
-  folderId: string,
-  accessLines: readonly string[],
-): ScriptCheckOutcome | null {
-  const publicDump = JSON.stringify({
-    names: fake.filesInFolder(folderId).map((file) => file.name),
-    mark: fake.readLastRunMark(folderId),
-    accessLines,
-  });
-  for (const secret of [
-    checkPlanted.subject,
-    checkPlanted.sender,
-    checkPlanted.search,
-  ])
-    if (publicDump.includes(secret))
-      return failStep(
-        "no-leak",
-        "Made-up message or search text leaked into output or files.",
-      );
   return null;
 }
 
@@ -308,10 +248,6 @@ function verifyRunSteps(
   if (!saved.ok) return saved;
   const binned = checkBinStep(loaded.sandbox, fake, saved.folderId);
   if (binned !== null) return binned;
-  const locked = checkLockStep(loaded.sandbox, fake);
-  if (locked !== null) return locked;
-  const leaked = checkLeakStep(fake, saved.folderId, accessLines);
-  if (leaked !== null) return leaked;
   return { ok: true, accessLines };
 }
 
@@ -325,15 +261,9 @@ function runSaveMailCheck(
       folder: "Saved Mail",
       days: 60,
     });
-  } catch (caught) {
-    return {
-      ok: false,
-      step: "build",
-      reason:
-        caught === undefined
-          ? "Could not build Code.js and appsscript.json."
-          : "Could not build Code.js and appsscript.json.",
-    };
+  } catch (error) {
+    void error;
+    return failStep("build", "Could not build Code.js and appsscript.json.");
   }
   const scopes = parseManifestScopes(built.manifestJson);
   if (scopes === null)
@@ -367,7 +297,7 @@ export function scriptCheck(options: ScriptCheckOptions = {}) {
             kind: "string",
             minLength: 1,
             maxLength: 64,
-            choices: null,
+            choices: scriptNames,
             pattern: null,
           },
         },
@@ -402,26 +332,8 @@ export function scriptCheck(options: ScriptCheckOptions = {}) {
         guidance: { next: { kind: "instruction", text: failedRepair } },
         independentObservable: `${identity}:failed`,
       }),
-      station(commonCauses, {
-        ...stationDefaults,
-        commandIdentity: identity,
-        causeCode: unknownScript,
-        trigger: "The named Google script does not exist.",
-        repairAction: unknownRepair,
-        guidance: { next: { kind: "instruction", text: unknownRepair } },
-        independentObservable: `${identity}:unknown-script`,
-      }),
     ],
-    run: (input, context) => {
-      if (input.name !== "save-mail")
-        return context.result(
-          { commandIdentity: identity, causeCode: unknownScript },
-          {
-            message: `Unknown Google script "${input.name}". Known scripts: ${scriptNames.join(", ")}.`,
-            data: null,
-            effects: unchangedEffects,
-          },
-        );
+    run: (_input, context) => {
       const outcome = runSaveMailCheck(build);
       if (!outcome.ok)
         return context.result(

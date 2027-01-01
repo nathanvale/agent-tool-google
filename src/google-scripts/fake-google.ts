@@ -29,7 +29,11 @@ type FakeGoogleOptions = {
   readonly gmailPageSize?: number;
   readonly drivePageSize?: number;
   readonly onGetMessage?: (id: string) => void;
-  readonly overrideGmailList?: () => unknown;
+  readonly overrideGmailList?: (params: {
+    readonly q: string;
+    readonly maxResults: number;
+    readonly pageToken?: string;
+  }) => unknown;
   readonly overrideDriveList?: () => unknown;
 };
 
@@ -98,6 +102,50 @@ function parsePageIndex(token: string | undefined): number {
   return Number.isInteger(parsed) && parsed >= 0 ? parsed : 0;
 }
 
+function pickDriveFileFields(
+  file: FakeDriveFile,
+  requested: ReadonlySet<string>,
+): Record<string, unknown> {
+  return {
+    ...(requested.has("id") ? { id: file.id } : {}),
+    ...(requested.has("name") ? { name: file.name } : {}),
+    ...(requested.has("mimeType") ? { mimeType: file.mimeType } : {}),
+    ...(requested.has("trashed") ? { trashed: file.trashed } : {}),
+    ...(requested.has("appProperties") && file.appProperties !== undefined
+      ? { appProperties: { ...file.appProperties } }
+      : {}),
+  };
+}
+
+function projectDriveListReply(
+  fields: string,
+  slice: readonly FakeDriveFile[],
+  nextPageToken: string | undefined,
+): Record<string, unknown> {
+  const filesMatch = /files\(([^)]*)\)/.exec(fields);
+  const fileFields = new Set(
+    (filesMatch?.[1] ?? "")
+      .split(",")
+      .map((field) => field.trim())
+      .filter((field) => field.length > 0),
+  );
+  const topFields = new Set(
+    fields
+      .replace(/files\([^)]*\)/g, "files")
+      .split(",")
+      .map((field) => field.trim())
+      .filter((field) => field.length > 0),
+  );
+  return {
+    ...(topFields.has("files")
+      ? { files: slice.map((file) => pickDriveFileFields(file, fileFields)) }
+      : {}),
+    ...(topFields.has("nextPageToken") && nextPageToken !== undefined
+      ? { nextPageToken }
+      : {}),
+  };
+}
+
 type FakeGoogle = {
   readonly gmail: SaveMailRun["gmail"];
   readonly drive: SaveMailRun["drive"];
@@ -106,9 +154,7 @@ type FakeGoogle = {
   readonly lock: SaveMailRun["lock"];
   readonly clock: SaveMailRun["clock"];
   readonly advanceClock: (milliseconds: number) => void;
-  readonly setNow: (milliseconds: number) => void;
   readonly setLockHeld: (held: boolean) => void;
-  readonly trashFile: (fileId: string) => void;
   readonly readLastRunMark: (folderId: string) => unknown;
   readonly filesInFolder: (folderId: string) => readonly FakeDriveFile[];
   readonly vmGlobals: () => Record<string, unknown>;
@@ -148,7 +194,7 @@ export function fakeGoogle(options: FakeGoogleOptions = {}): FakeGoogle {
         list: (_userId, params) => {
           gmailQueries.push(params.q);
           if (options.overrideGmailList !== undefined)
-            return options.overrideGmailList();
+            return options.overrideGmailList(params);
           const pageSize = Math.min(
             params.maxResults,
             options.gmailPageSize ?? 500,
@@ -203,20 +249,15 @@ export function fakeGoogle(options: FakeGoogleOptions = {}): FakeGoogle {
         const start = parsePageIndex(params.pageToken);
         const slice = matching.slice(start, start + pageSize);
         const next = start + slice.length;
-        return {
-          files: slice.map((file) => ({
-            id: file.id,
-            name: file.name,
-            mimeType: file.mimeType,
-            trashed: file.trashed,
-            ...(file.appProperties !== undefined
-              ? { appProperties: { ...file.appProperties } }
-              : {}),
-          })),
-          ...(next < matching.length ? { nextPageToken: String(next) } : {}),
-        };
+        return projectDriveListReply(
+          params.fields,
+          slice,
+          next < matching.length ? String(next) : undefined,
+        );
       },
       create: (resource, mediaData) => {
+        if (mediaData === undefined)
+          throw new Error("Drive.Files.create requires mediaData or null.");
         const id = `drive-file-${nextId}`;
         nextId += 1;
         files.push({
@@ -290,15 +331,8 @@ export function fakeGoogle(options: FakeGoogleOptions = {}): FakeGoogle {
     advanceClock: (milliseconds) => {
       nowMs += milliseconds;
     },
-    setNow: (milliseconds) => {
-      nowMs = milliseconds;
-    },
     setLockHeld: (held) => {
       lockHeld = held;
-    },
-    trashFile: (fileId) => {
-      const found = files.find((file) => file.id === fileId);
-      if (found !== undefined) found.trashed = true;
     },
     readLastRunMark: (folderId) => {
       const markFile = files.find(

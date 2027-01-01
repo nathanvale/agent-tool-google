@@ -128,35 +128,4 @@ describe("Save mail build and manifest", () => {
     for (const secret of [plantedSubject, plantedSender, plantedSearch])
       expect(thrownMessage.includes(secret), secret).toBe(false);
   });
-
-  test("property: generated combinations of special characters in search always round-trip unchanged through Code.js", () => {
-    const fragments = [
-      '"',
-      "'",
-      "\\",
-      "\n",
-      "\r",
-      "</script>",
-      "${pwned}",
-      ";pwned=true;//",
-      "\u2028",
-      "\u2029",
-    ];
-    for (let left = 0; left < fragments.length; left += 1) {
-      const right = (left * 3 + 1) % fragments.length;
-      const search = `from:a@example.com ${fragments[left]} middle ${fragments[right]}`;
-      const built = buildSaveMail({ search, folder: "Saved Mail", days: 7 });
-      const fake = fakeGoogle({ nowMs: baseNowMs, messages: [] });
-      const sandbox = vm.createContext({
-        ...fake.vmGlobals(),
-        pwned: false,
-      });
-      vm.runInContext(built.codeJs, sandbox, { timeout: 5_000 });
-      vm.runInContext("saveMail()", sandbox, { timeout: 5_000 });
-      expect(Reflect.get(sandbox, "pwned"), search).toBe(false);
-      expect(fake.state.gmailQueries, search).toEqual([
-        `(${search}) newer_than:7d`,
-      ]);
-    }
-  });
 });

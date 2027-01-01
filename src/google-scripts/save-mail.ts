@@ -149,7 +149,7 @@ function findOrCreateFolder(
     return storedId;
   const created = drive.Files.create(
     { name: folderName, mimeType: folderMimeType },
-    undefined,
+    null,
     { fields: "id" },
   );
   const folderId = requireNonEmptyString(
@@ -211,8 +211,12 @@ function parseGmailListPage(reply: unknown): {
   const obj = requireObject(reply, "list-messages");
   const rawMessages: unknown = Reflect.get(obj, "messages");
   if (rawMessages === undefined) {
-    if (Reflect.get(obj, "resultSizeEstimate") === 0)
-      return { ids: [], nextPageToken: undefined };
+    const estimate: unknown = Reflect.get(obj, "resultSizeEstimate");
+    if (typeof estimate === "number" && Number.isFinite(estimate))
+      return {
+        ids: [],
+        nextPageToken: optionalNextPageToken(obj, "list-messages"),
+      };
     throw new Error(
       "Save mail failed at list-messages: missing messages array.",
     );
@@ -308,10 +312,6 @@ function saveOneMessage(
   return "saved";
 }
 
-function countFailure(_caught: unknown): number {
-  return 1;
-}
-
 function binOldFiles(
   drive: SaveMailRun["drive"],
   savedByMessageId: ReadonlyMap<string, SavedDriveMessage>,
@@ -389,8 +389,9 @@ export function runSaveMail(run: SaveMailRun): LastRunMark | null {
           saved += 1;
           seenIds.add(messageId);
         }
-      } catch (caught) {
-        failed += countFailure(caught);
+      } catch (error) {
+        void error;
+        failed += 1;
       }
     }
     binOldFiles(run.drive, inventory.savedByMessageId, cutoffMs);

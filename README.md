@@ -73,7 +73,7 @@ In tests, import from `agent-tool-google/new-mail/testing`. Spread `fakeGwscli({
 
 Small scripts that run inside your own Google Apps Script account with no AI in them. The first one, **Save mail**, saves matching Gmail messages whole as `.eml` files in one Drive folder and bins saved copies older than `days` (1 to 365, usually 60).
 
-Run `mise run script:check save-mail` to run the built `Code.js` on made-up services in a fresh sandbox and list every access it asks for, marking with `CAREFUL` any access that can send, change, delete or share.
+Run `mise run script:check save-mail` to run the built `Code.js` on made-up services and list every access it asks for, marking with `CAREFUL` any access that can send, change, delete or share.
 
 It can't be switched on yet: pushing the script to Google and turning on its hourly trigger come next.
 

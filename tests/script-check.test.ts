@@ -40,9 +40,10 @@ describe("script check", () => {
 
   test("refuses an unknown script name and lists the known names", async () => {
     const result = await runCheck(["not-a-script"]);
-    expect(result.exitCode, result.stderr).toBe(4);
-    expect(result.stderr).toContain('Unknown Google script "not-a-script"');
-    expect(result.stderr).toContain("Known scripts: save-mail.");
+    expect(result.exitCode, result.stderr).toBe(2);
+    expect(result.stderr).toContain(
+      "The argument name must be one of: save-mail.",
+    );
   });
 
   test("marks full mail access https://mail.google.com/ and any unknown access CAREFUL", async () => {
@@ -56,7 +57,6 @@ describe("script check", () => {
         return {
           ...built,
           manifestJson,
-          access: [...built.access, "https://mail.google.com/"],
         };
       },
     });

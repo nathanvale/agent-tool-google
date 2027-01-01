@@ -12,7 +12,6 @@ import { strictText } from "./strict-text.ts";
 export type GoogleScriptFiles = {
   readonly codeJs: string;
   readonly manifestJson: string;
-  readonly access: readonly string[];
 };
 
 const maxSourceBytes = 262_144;
@@ -75,6 +74,5 @@ export function buildSaveMail(settings: SaveMailSettings): GoogleScriptFiles {
   return {
     codeJs: `${body}\n\n${entry}\n`,
     manifestJson: `${JSON.stringify(manifest, null, 2)}\n`,
-    access: [...saveMailAccess],
   };
 }

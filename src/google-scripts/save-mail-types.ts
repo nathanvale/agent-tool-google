@@ -50,7 +50,7 @@ type SaveMailDrive = {
         readonly parents?: readonly string[];
         readonly appProperties?: Readonly<Record<string, string>>;
       },
-      mediaData?: SaveMailBlob,
+      mediaData?: SaveMailBlob | null,
       options?: { readonly fields: string },
     ) => unknown;
     readonly update: (
