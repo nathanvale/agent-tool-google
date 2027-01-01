@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import { existsSync, readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
-import { readAt } from "../src/program.ts";
+import { readAt } from "../src/shared/program.ts";
 
 const folder = resolve(import.meta.dir, "../skills/google");
 const page = readFileSync(join(folder, "SKILL.md"), "utf8");

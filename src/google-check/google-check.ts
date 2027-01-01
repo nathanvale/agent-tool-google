@@ -9,10 +9,14 @@ import {
 } from "agent-cli-kernel";
 import type { ProgramRequest, ProgramResult } from "agent-cli-kernel";
 import { programDetails } from "agent-cli-kernel/addons/programs";
-import { readAccount, settingsFolder, settingsVariable } from "./account.ts";
+import {
+  readAccount,
+  settingsFolder,
+  settingsVariable,
+} from "../shared/account.ts";
 import { checkGog } from "./gog.ts";
-import { checkGwscli } from "./gwscli.ts";
-import type { Answer, Computer, RunProgram } from "./program.ts";
+import { checkGwscli } from "../shared/gwscli.ts";
+import type { Answer, Computer, RunProgram } from "../shared/program.ts";
 
 const identity = "agent-tool-google.google-check";
 const works = "SUCCESS_UNCHANGED" satisfies keyof typeof commonCauses;

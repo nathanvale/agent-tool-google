@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { contractFor } from "agent-cli-kernel";
 import { programsAddon } from "agent-cli-kernel/addons/programs";
 import { runProcessRecorded } from "agent-cli-kernel/testing";
-import { googleCheck } from "../src/google-check.ts";
+import { googleCheck } from "../src/google-check/google-check.ts";
 import {
   address,
   gogLogin,

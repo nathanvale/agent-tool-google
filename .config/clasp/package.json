@@ -1,0 +1,7 @@
+{
+  "name": "agent-tool-google-clasp",
+  "private": true,
+  "dependencies": {
+    "@google/clasp": "3.4.1"
+  }
+}

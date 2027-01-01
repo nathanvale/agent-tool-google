@@ -18,6 +18,14 @@ The Google account both tools must be signed in to, as `account.toml` names it.
 What the Google check says about one tool: works, not installed, sign in again,
 or stopped.
 
+**clasp**:
+Google's Apps Script command-line tool, pinned in `.config/clasp/` and installed
+only when the owner runs Send up.
+
+**Client file**:
+The Google OAuth Desktop app credentials JSON file that the account owner keeps
+outside any repository and passes to Send up.
+
 **Computer**:
 What the Google check needs from the computer it runs on: the environment and
 the time limit.
@@ -41,8 +49,20 @@ The community command-line tool for Google Workspace.
 The read test, `mise run google:check`: it asks a tool for one message and
 gives an Answer.
 
+**Google script**:
+A small program that runs inside the account owner's own Google Apps Script
+account with no AI in it, built into `Code.js` and `appsscript.json`.
+
+**Google service**:
+An Apps Script advanced service (such as Gmail v1 or Drive v3) declared by a
+Google script and written into its `appsscript.json`.
+
 **gwscli**:
 Google's own command-line tool for Google Workspace.
+
+**Last-run mark**:
+`last-run.json`, written in a Google script's Drive folder at the end of a run
+with its time, saved and failed counts, and whether it finished.
 
 **Listed message**:
 A message as a search or a Conversation lists it: its ID, received time and
@@ -80,12 +100,37 @@ Answer, or New mail into messages or a Reason.
 What a Wrapper gives back for one run of a Program: the exit code, both outputs,
 and whether the time limit ended it.
 
+**Save mail**:
+The Google script that saves matching Gmail messages whole as `.eml` files in
+one Drive folder and bins saved copies older than its `days` setting.
+
+**Script check**:
+The command `mise run script:check <name>` (`script check <name>`): it runs a
+built Google script on made-up services and lists every access it asks for.
+
+**Script prepare**:
+The command `script prepare <name>`: it reads a Google script's settings, builds
+`Code.js` and `appsscript.json` without writing files, and returns their text
+along with its accesses and settings.
+
+**Send up**:
+The manual task `mise run script:send-up <name> <client file>`: it checks and
+prepares a Google script, asks the owner to confirm, signs in through the
+browser, pushes the script to Google Apps Script, and signs out. Signing out
+removes the login from the computer; the permission itself can be removed at
+`https://myaccount.google.com/connections`.
+
 **Settings folder**:
-The folder that holds `account.toml`.
+The folder that holds `account.toml` and `scripts/<name>.toml`.
 
 **Settings variable**:
 `AGENT_TOOL_GOOGLE_CONFIG_HOME`, the environment variable that names the Settings
 folder.
+
+**State folder**:
+The folder that holds a Google script's saved script ID (`scripts/<name>.json`),
+usually `~/.local/state/agent-tool-google`, or `agent-tool-google` inside
+`XDG_STATE_HOME`, or set by `AGENT_TOOL_GOOGLE_STATE_HOME`.
 
 **Wrapper**:
 The caller's own function that starts a Program for New mail.
