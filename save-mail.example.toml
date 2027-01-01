@@ -1,0 +1,11 @@
+# Copy this file to scripts/save-mail.toml in your settings folder and change the values.
+# The folder is ~/.config/agent-tool-google, unless you chose another.
+
+# Gmail search for messages to save as .eml files.
+search = "from:billing@example.com has:attachment"
+
+# Drive folder name where .eml files are saved.
+folder = "Saved Mail"
+
+# Keep saved .eml files for this many days (1 to 365).
+days = 60

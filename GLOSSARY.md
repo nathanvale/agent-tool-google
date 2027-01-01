@@ -18,6 +18,10 @@ The Google account both tools must be signed in to, as `account.toml` names it.
 What the Google check says about one tool: works, not installed, sign in again,
 or stopped.
 
+**Client file**:
+The Google OAuth Desktop app credentials JSON file that the account owner keeps
+outside any repository and passes to Send up.
+
 **Computer**:
 What the Google check needs from the computer it runs on: the environment and
 the time limit.
@@ -100,12 +104,27 @@ one Drive folder and bins saved copies older than its `days` setting.
 The command `mise run script:check <name>` (`script check <name>`): it runs a
 built Google script on made-up services and lists every access it asks for.
 
+**Script prepare**:
+The command `script prepare <name> <folder>`: it reads a Google script's
+settings, builds `Code.js` and `appsscript.json` into an empty folder, and
+lists its accesses and settings.
+
+**Send up**:
+The manual task `mise run script:send-up <name> <client file>`: it checks and
+prepares a Google script, asks the owner to confirm, signs in through the
+browser, pushes the script to Google Apps Script, and signs out.
+
 **Settings folder**:
-The folder that holds `account.toml`.
+The folder that holds `account.toml` and `scripts/<name>.toml`.
 
 **Settings variable**:
 `AGENT_TOOL_GOOGLE_CONFIG_HOME`, the environment variable that names the Settings
 folder.
+
+**State folder**:
+The folder that holds a Google script's saved script ID (`scripts/<name>.json`),
+set by `AGENT_TOOL_GOOGLE_STATE_HOME` or `agent-tool-google` inside
+`XDG_STATE_HOME`.
 
 **Wrapper**:
 The caller's own function that starts a Program for New mail.

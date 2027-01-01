@@ -10,40 +10,14 @@ import {
 import { buildSaveMail, type GoogleScriptFiles } from "./build-script.ts";
 import { fakeGoogle } from "./fake-google.ts";
 import type { SaveMailSettings } from "./save-mail-types.ts";
+import { accessWords, readScriptAccess, scriptNames } from "./script-access.ts";
 
 const identity = "agent-tool-google.script-check";
 const works = "SUCCESS_UNCHANGED" satisfies keyof typeof commonCauses;
 const failed = "DOMAIN_PRECONDITION_UNMET" satisfies keyof typeof commonCauses;
 
-const scriptNames = ["save-mail"] as const;
 const failedRepair =
   "Fix the failing step in the Google script, then run mise run script:check again.";
-
-const knownAccess = new Map<
-  string,
-  { readonly text: string; readonly careful: boolean }
->([
-  [
-    "https://www.googleapis.com/auth/gmail.readonly",
-    {
-      text: "Read all your mail. Cannot send, change or delete it.",
-      careful: false,
-    },
-  ],
-  [
-    "https://www.googleapis.com/auth/drive.file",
-    {
-      text: "Make, change and delete files in Drive, but only files it made itself.",
-      careful: true,
-    },
-  ],
-]);
-
-function describeAccess(scope: string): string {
-  const known = knownAccess.get(scope);
-  if (known === undefined) return `CAREFUL: Unknown access (${scope}).`;
-  return known.careful ? `CAREFUL: ${known.text}` : known.text;
-}
 
 type ScriptCheckFailure = {
   readonly ok: false;
@@ -88,31 +62,6 @@ function bytesEqual(left: Uint8Array, right: Uint8Array): boolean {
   for (let index = 0; index < left.length; index += 1)
     if (left[index] !== right[index]) return false;
   return true;
-}
-
-function parseManifestScopes(manifestJson: string): readonly string[] | null {
-  let parsed: unknown;
-  try {
-    parsed = JSON.parse(manifestJson);
-  } catch (error) {
-    if (error instanceof SyntaxError) return null;
-    throw error;
-  }
-  if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed))
-    return null;
-  if (
-    Reflect.get(parsed, "runtimeVersion") !== "V8" ||
-    Reflect.get(parsed, "exceptionLogging") !== "NONE"
-  )
-    return null;
-  const scopes: unknown = Reflect.get(parsed, "oauthScopes");
-  if (!Array.isArray(scopes) || scopes.length === 0) return null;
-  const result: string[] = [];
-  for (const item of scopes) {
-    if (typeof item !== "string") return null;
-    result.push(item);
-  }
-  return result;
 }
 
 function createSandbox(
@@ -265,14 +214,14 @@ function runSaveMailCheck(
     void error;
     return failStep("build", "Could not build Code.js and appsscript.json.");
   }
-  const scopes = parseManifestScopes(built.manifestJson);
+  const scopes = readScriptAccess(built.manifestJson);
   if (scopes === null)
     return {
       ok: false,
       step: "manifest",
       reason: "appsscript.json is missing required fields or scopes.",
     };
-  return verifyRunSteps(built.codeJs, scopes.map(describeAccess));
+  return verifyRunSteps(built.codeJs, scopes.map(accessWords));
 }
 
 type ScriptCheckOptions = {
