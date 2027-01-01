@@ -69,6 +69,14 @@ export async function readNew(run: RunProgram, known: ReadonlySet<string>) {
 
 In tests, import from `agent-tool-google/new-mail/testing`. Spread `fakeGwscli({ address, messages })` into either call for made-up mail (add `internalDate: true` for replies that carry that field), and expect `await wrapperFaults(run)` to be `[]` to prove your `run`.
 
+## Google scripts
+
+Small scripts that run inside your own Google Apps Script account with no AI in them. The first one, **Save mail**, saves matching Gmail messages whole as `.eml` files in one Drive folder and bins saved copies older than `days` (1 to 365, usually 60).
+
+Run `mise run script:check save-mail` to run the built `Code.js` on made-up services in a fresh sandbox and list every access it asks for, marking with `CAREFUL` any access that can send, change, delete or share.
+
+It can't be switched on yet: pushing the script to Google and turning on its hourly trigger come next.
+
 Contributors: `mise exec -- bun run start --help` lists the commands; run `mise exec -- bun run check` before you push.
 
 Commit every path Bootstrap wrote, the `.claude/skills/` links included; "First commit" in `AGENTS.md` has the staging line.

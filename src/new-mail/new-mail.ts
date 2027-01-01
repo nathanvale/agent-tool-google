@@ -5,22 +5,22 @@ import {
   type Message,
   mailReader,
   readLogin,
-} from "./gwscli.ts";
+} from "../shared/gwscli.ts";
 import {
   type Program,
   programAt,
   programPath,
   type Reason,
   type RunProgram,
-} from "./program.ts";
+} from "../shared/program.ts";
 
-export type { Message } from "./gwscli.ts";
+export type { Message } from "../shared/gwscli.ts";
 export type {
   Reason,
   RunProgram,
   RunRequest,
   RunResult,
-} from "./program.ts";
+} from "../shared/program.ts";
 
 export type LoginRequest = {
   readonly address: string;

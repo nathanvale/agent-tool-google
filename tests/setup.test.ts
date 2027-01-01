@@ -9,7 +9,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import { join, resolve } from "node:path";
-import { readAt } from "../src/program.ts";
+import { readAt } from "../src/shared/program.ts";
 import { madeUpComputer, writeProgram } from "./support/programs.ts";
 
 setDefaultTimeout(60_000);

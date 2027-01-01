@@ -1,4 +1,4 @@
-import type { RunProgram, RunResult } from "./program.ts";
+import type { RunProgram, RunResult } from "../shared/program.ts";
 
 export type FakeMessage = {
   readonly id: string;

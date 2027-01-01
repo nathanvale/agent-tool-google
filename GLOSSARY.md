@@ -41,8 +41,20 @@ The community command-line tool for Google Workspace.
 The read test, `mise run google:check`: it asks a tool for one message and
 gives an Answer.
 
+**Google script**:
+A small program that runs inside the account owner's own Google Apps Script
+account with no AI in it, built into `Code.js` and `appsscript.json`.
+
+**Google service**:
+An Apps Script advanced service (such as Gmail v1 or Drive v3) declared by a
+Google script and written into its `appsscript.json`.
+
 **gwscli**:
 Google's own command-line tool for Google Workspace.
+
+**Last-run mark**:
+`last-run.json`, written in a Google script's Drive folder at the end of a run
+with its time, saved and failed counts, and whether it finished.
 
 **Listed message**:
 A message as a search or a Conversation lists it: its ID, received time and
@@ -78,6 +90,14 @@ Answer, or New mail into messages or a Reason.
 **Run result**:
 What a Wrapper gives back for one run of a Program: the exit code, both outputs,
 and whether the time limit ended it.
+
+**Save mail**:
+The Google script that saves matching Gmail messages whole as `.eml` files in
+one Drive folder and bins saved copies older than its `days` setting.
+
+**Script check**:
+The command `mise run script:check <name>` (`script check <name>`): it runs a
+built Google script on made-up services and lists every access it asks for.
 
 **Settings folder**:
 The folder that holds `account.toml`.

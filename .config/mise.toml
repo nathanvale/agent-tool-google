@@ -47,3 +47,13 @@ PATH="$PATH:$HOME/.local/bin"
 export PATH
 bun run --silent start google check "$@" || exit 1
 '''
+
+[tasks."script:check"]
+description = "Check a Google script on made-up data and list its accesses"
+raw_args = true
+run = '''
+#!/bin/sh
+PATH="$PATH:$HOME/.local/bin"
+export PATH
+bun run --silent start script check "$@" || exit 1
+'''

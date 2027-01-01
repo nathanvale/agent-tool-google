@@ -1,4 +1,4 @@
-import type { Account } from "./account.ts";
+import type { Account } from "../shared/account.ts";
 import {
   type Answer,
   type Computer,
@@ -11,7 +11,7 @@ import {
   refusal,
   type RunProgram,
   programVersion,
-} from "./program.ts";
+} from "../shared/program.ts";
 
 const safely = ["--readonly", "--gmail-no-send", "--no-input", "--json"];
 const noMailExit = 3;
