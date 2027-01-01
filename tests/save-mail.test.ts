@@ -62,6 +62,30 @@ function emlWithPdfAndAllBytes(
 }
 
 describe("Save mail", () => {
+  test.each([true, false])(
+    "a first run saves into its new empty folder when an empty Drive list has files: %p",
+    (emptyDriveListHasFiles) => {
+      const fake = fakeGoogle({
+        nowMs: baseNowMs,
+        emptyDriveListHasFiles,
+        messages: [
+          {
+            id: "msg-first",
+            internalDateMs: baseNowMs - dayMs,
+            rawBytes: emlWithPdfAndAllBytes(),
+            rawFormat: "base64url",
+          },
+        ],
+      });
+      runWith(fake);
+      runWith(fake);
+      const saved = fake.state.files.filter(
+        (file) => file.appProperties?.["messageId"] === "msg-first",
+      );
+      expect(saved).toHaveLength(1);
+    },
+  );
+
   test("1. saves a message with a PDF attachment and every byte 0..255 byte-for-byte once, for base64url and signed-byte raw", () => {
     const expected = emlWithPdfAndAllBytes();
     for (const rawFormat of ["base64url", "signed-bytes"] as const) {

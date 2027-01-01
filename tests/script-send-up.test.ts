@@ -183,11 +183,16 @@ describe("script:send-up", () => {
       { create: 'printf \'{"scriptId":"bad/id"}\\n\'; exit 0' },
       failedCreateMessage,
     ],
-    ["push exits 1", { push: "exit 1" }, "Could not push the Google script."],
+    [
+      "first push confirms no files",
+      { push: "printf '[]\\n'; exit 0" },
+      "Google did not confirm the code.",
+    ],
+    ["push exits 1", { push: "exit 1" }, "Google did not confirm the code."],
     [
       "push exits 0 with missing file",
       { push: "printf '[\"Code.js\"]\\n'; exit 0" },
-      "Push did not confirm both Code.js and appsscript.json.",
+      "Google did not confirm the code.",
     ],
   ] as const)(
     "5. %s fails with a plain message and leaves no temporary folder, login or settings",
@@ -314,6 +319,32 @@ describe("script:send-up", () => {
     expect(next.output).toContain("Nothing was sent.");
     expect(harness.calls()).toHaveLength(callsBefore);
     expect(harness.leftoverTmp()).toEqual(left);
+  });
+
+  test("5h. settings exported in the owner's shell cannot print the sign-in or redirect clasp", async () => {
+    const seen =
+      "printf 'SEEN=[%s]\\n' \"${DEBUG-}${NODE_DEBUG-}${BUN_CONFIG_VERBOSE_FETCH-}${clasp_config_project-}${clasp_config_ignore-}\" >&2";
+    const harness = createSendUpRun(roots, {
+      clasp: {
+        login: `${seen}; printf '{"tokens":{}}\\n' > "$clasp_config_auth"`,
+        create: `${seen}; printf '{"scriptId":"script_id_12345"}\\n'`,
+        push: `${seen}; printf '["Code.js","appsscript.json"]\\n'`,
+      },
+    });
+    const result = await runInTerminal(
+      ["save-mail", harness.clientFile],
+      {
+        ...harness.environment,
+        DEBUG: "exported",
+        NODE_DEBUG: "exported",
+        BUN_CONFIG_VERBOSE_FETCH: "curl",
+        clasp_config_project: "/exported/project.json",
+        clasp_config_ignore: "/exported/ignore",
+      },
+      { onPrompt: { kind: "line", value: "yes" } },
+    );
+    expect(result.exitCode, result.output).toBe(0);
+    expect(result.output.match(/SEEN=\[\]/g)).toHaveLength(3);
   });
 
   test("5f. unwritable state folder fails before sign-in", async () => {

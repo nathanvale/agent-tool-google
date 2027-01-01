@@ -107,7 +107,11 @@ function parseDriveListReply(
   readonly nextPageToken: string | undefined;
 } {
   const obj = requireObject(reply, step);
-  const rawFiles: unknown = Reflect.get(obj, "files");
+  const listed: unknown = Reflect.get(obj, "files");
+  const rawFiles: unknown =
+    listed === undefined && Reflect.get(obj, "kind") === "drive#fileList"
+      ? []
+      : listed;
   if (!Array.isArray(rawFiles))
     throw new Error(`Save mail failed at ${step}: missing files array.`);
   const files: ListedDriveFile[] = [];
@@ -128,7 +132,7 @@ function folderExists(drive: SaveMailRun["drive"], folderId: string): boolean {
   do {
     const reply = drive.Files.list({
       q: `mimeType = '${folderMimeType}' and trashed = false`,
-      fields: "nextPageToken,files(id)",
+      fields: "kind,nextPageToken,files(id)",
       pageSize: 100,
       ...(pageToken !== undefined ? { pageToken } : {}),
     });
@@ -181,7 +185,7 @@ function listFolderInventory(
   do {
     const reply = drive.Files.list({
       q: `'${folderId}' in parents and trashed = false`,
-      fields: "nextPageToken,files(id,name,appProperties)",
+      fields: "kind,nextPageToken,files(id,name,appProperties)",
       pageSize: 1_000,
       ...(pageToken !== undefined ? { pageToken } : {}),
     });

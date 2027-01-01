@@ -168,6 +168,7 @@ cat > "$login_dir/appsscript.json" <<'EOF'
 }
 EOF
 
+unset DEBUG NODE_DEBUG BUN_CONFIG_VERBOSE_FETCH clasp_config_project clasp_config_ignore
 clasp_config_auth=$auth_file
 export clasp_config_auth
 
@@ -190,22 +191,24 @@ if [ -z "$script_id" ]; then
     if (typeof id !== "string" || !/^[A-Za-z0-9_-]+$/.test(id)) process.exit(1);
     process.stdout.write(id);
   ' 2>/dev/null) || die "$create_fail"
-  write_state_file "$script_id" || die "Could not save script ID to $state_file."
+  write_state_file "$script_id" || die "Google made the script at https://script.google.com/d/$script_id/edit, but its ID could not be saved to $state_file. Delete that script before you run this again."
 fi
 
 sending=1
+address="https://script.google.com/d/$script_id/edit"
+push_fail="Google did not confirm the code. Some of it may have arrived: look at $address. If that script no longer exists, delete $state_file. Then run this again."
 printf '{"scriptId":"%s"}\n' "$script_id" > "$push_dir/.clasp.json"
-push_out=$(cd "$push_dir" && bun --bun "$clasp_bin" push --force --json) || die "Could not push the Google script."
+push_out=$(cd "$push_dir" && bun --bun "$clasp_bin" push --force --json) || die "$push_fail"
 
 printf '%s' "$push_out" | bun --no-env-file -e '
   import { basename } from "node:path";
   const data = JSON.parse(await new Response(Bun.stdin.stream()).text());
   if (!Array.isArray(data)) process.exit(1);
-  if (data.length === 0) process.exit(0);
+  if (data.length === 0) process.exit(process.argv[1] ? 0 : 1);
   if (data.length !== 2) process.exit(1);
   const names = data.map((entry) => (typeof entry === "string" ? basename(entry) : "")).sort();
   if (names[0] !== "Code.js" || names[1] !== "appsscript.json") process.exit(1);
-' 2>/dev/null || die "Push did not confirm both Code.js and appsscript.json."
+' "$existing_id" 2>/dev/null || die "$push_fail"
 
 if [ -n "$existing_id" ]; then
   write_state_file "$script_id" || true
@@ -214,7 +217,6 @@ fi
 cleanup
 trap - EXIT INT HUP TERM
 
-address="https://script.google.com/d/$script_id/edit"
 echo "Sent up $name."
 echo "Address: $address"
 echo "To switch it on:"

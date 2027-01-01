@@ -14,7 +14,7 @@ To send **Save mail** up and switch it on:
 
 1. Turn on the Apps Script API at `https://script.google.com/home/usersettings` and in your Google Cloud project.
 2. In that Cloud project, make a second OAuth client of type **Desktop app**, not marked for an AI agent, and download its client file. The client file is a secret: keep it outside any repository.
-3. Copy `save-mail.example.toml` to `<settings folder>/scripts/save-mail.toml` and fill in `search`, `folder` and `days`.
+3. Copy `save-mail.example.toml` to `<settings folder>/scripts/save-mail.toml` and fill in `search`, `folder` and `days`. Once the script has made its folder, a new `folder` value has no effect: rename the folder in Drive instead.
 4. Run `mise run script:check save-mail` and check what it prints.
 5. Run `mise run script:send-up save-mail <client file>` with the full path to your client file (because `mise` runs the task from another folder), read the accesses and settings it prints, type `yes`, and sign in through the browser. It saves the script ID under `<state folder>/scripts/save-mail.json` (`~/.local/state/agent-tool-google`, or `agent-tool-google` inside `XDG_STATE_HOME`, or `AGENT_TOOL_GOOGLE_STATE_HOME`).
 6. Open the script address it prints, run `saveMail` once and allow the two accesses, then open **Triggers**, click **Add Trigger**, and choose `saveMail`, time-driven, every hour.

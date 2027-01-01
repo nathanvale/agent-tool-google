@@ -34,6 +34,7 @@ type FakeGoogleOptions = {
     readonly maxResults: number;
     readonly pageToken?: string;
   }) => unknown;
+  readonly emptyDriveListHasFiles?: boolean;
   readonly overrideDriveList?: () => unknown;
 };
 
@@ -121,6 +122,7 @@ function projectDriveListReply(
   fields: string,
   slice: readonly FakeDriveFile[],
   nextPageToken: string | undefined,
+  emptyHasFiles: boolean,
 ): Record<string, unknown> {
   const filesMatch = /files\(([^)]*)\)/.exec(fields);
   const fileFields = new Set(
@@ -137,7 +139,8 @@ function projectDriveListReply(
       .filter((field) => field.length > 0),
   );
   return {
-    ...(topFields.has("files")
+    ...(topFields.has("kind") ? { kind: "drive#fileList" } : {}),
+    ...(topFields.has("files") && (slice.length > 0 || emptyHasFiles)
       ? { files: slice.map((file) => pickDriveFileFields(file, fileFields)) }
       : {}),
     ...(topFields.has("nextPageToken") && nextPageToken !== undefined
@@ -252,6 +255,7 @@ export function fakeGoogle(options: FakeGoogleOptions = {}): FakeGoogle {
           params.fields,
           slice,
           next < matching.length ? String(next) : undefined,
+          options.emptyDriveListHasFiles ?? true,
         );
       },
       create: (resource, mediaData) => {
