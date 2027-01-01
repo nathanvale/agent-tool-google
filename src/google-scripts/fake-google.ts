@@ -154,7 +154,6 @@ type FakeGoogle = {
   readonly lock: SaveMailRun["lock"];
   readonly clock: SaveMailRun["clock"];
   readonly advanceClock: (milliseconds: number) => void;
-  readonly setLockHeld: (held: boolean) => void;
   readonly readLastRunMark: (folderId: string) => unknown;
   readonly filesInFolder: (folderId: string) => readonly FakeDriveFile[];
   readonly vmGlobals: () => Record<string, unknown>;
@@ -330,9 +329,6 @@ export function fakeGoogle(options: FakeGoogleOptions = {}): FakeGoogle {
     clock,
     advanceClock: (milliseconds) => {
       nowMs += milliseconds;
-    },
-    setLockHeld: (held) => {
-      lockHeld = held;
     },
     readLastRunMark: (folderId) => {
       const markFile = files.find(
