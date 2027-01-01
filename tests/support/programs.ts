@@ -1,7 +1,6 @@
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
-import { readAt } from "../../src/account.ts";
-import { jsonIn } from "../../src/program.ts";
+import { jsonIn, readAt } from "../../src/program.ts";
 import { testFolder } from "./test-folder.ts";
 
 type MadeUpReply = {

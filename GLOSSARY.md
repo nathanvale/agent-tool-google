@@ -22,8 +22,17 @@ or stopped.
 What the Google check needs from the computer it runs on: the environment and
 the time limit.
 
+**Conversation**:
+Messages that Gmail keeps together. Google calls it a thread.
+
 **Example account**:
 `account.example.toml`, the made-up Account file that a person copies.
+
+**Fake gwscli**:
+A made-up `gwscli` that runs no Program, for tests in any repository.
+
+**Fake mailbox**:
+The made-up Account, access and messages that a Fake gwscli answers from.
 
 **gog**:
 The community command-line tool for Google Workspace.
@@ -35,6 +44,22 @@ gives an Answer.
 **gwscli**:
 Google's own command-line tool for Google Workspace.
 
+**Listed message**:
+A message as a search or a Conversation lists it: its ID, received time and
+labels, without its words.
+
+**Login**:
+What a Program's own status says: the Account it is signed in to, and what it
+may do there.
+
+**Mail reader**:
+The three mail commands New mail may run.
+
+**New mail**:
+What a program in another repository reads through `agent-tool-google/new-mail`:
+messages received since `since` that it does not have yet. A message whose reply
+has no received time is returned even when its own date is before `since`.
+
 **Page**:
 `skills/google/SKILL.md`, which tells agents how to use both tools.
 
@@ -44,9 +69,16 @@ The file on the computer that starts `gwscli` or `gog`.
 **Program version**:
 The version number a Program reports, which the Google check prints.
 
+**Reason**:
+The fixed words that say why a read of New mail was refused or stopped early.
+
 **Reply**:
 What a Program gave back for one step, before the Google check turns it into an
-Answer.
+Answer, or New mail into messages or a Reason.
+
+**Run result**:
+What a Wrapper gives back for one run of a Program: the exit code, both outputs,
+and whether the time limit ended it.
 
 **Settings folder**:
 The folder that holds `account.toml`.
@@ -54,6 +86,12 @@ The folder that holds `account.toml`.
 **Settings variable**:
 `AGENT_TOOL_GOOGLE_CONFIG_HOME`, the environment variable that names the Settings
 folder.
+
+**Wrapper**:
+The caller's own function that starts a Program for New mail.
+
+**Wrapper fault**:
+One rule that a Wrapper breaks, as `wrapperFaults` names it.
 
 ## Words that need a qualifier
 
