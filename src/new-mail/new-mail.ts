@@ -85,14 +85,18 @@ export async function checkLogin(request: LoginRequest): Promise<Login> {
     : login;
 }
 
+const skippedLabels = new Set(["DRAFT", "SPAM", "TRASH"]);
+
 const isNew = (listed: ListedMessage, since: Date): boolean =>
   (listed.kind === "dated" || listed.receivedAt >= since) &&
-  !listed.labels.includes("DRAFT") &&
+  !listed.labels.some((label) => skippedLabels.has(label)) &&
   (!listed.labels.includes("SENT") || listed.labels.includes("INBOX"));
 
+type ItemReply<T> = MailReply<T> | { readonly kind: "refused" };
+
 async function twice<T>(
-  fetch: () => Promise<MailReply<T>>,
-): Promise<MailReply<T>> {
+  fetch: () => Promise<ItemReply<T>>,
+): Promise<ItemReply<T>> {
   const first = await fetch();
   return first.kind === "failed" && first.reason === "unreadable reply"
     ? await fetch()
@@ -111,9 +115,6 @@ type Reading = {
   };
 };
 
-const skippedOnItem = (reason: Reason): boolean =>
-  reason === "unreadable reply" || reason === "permission missing";
-
 async function readMessage(
   { mail, found }: Reading,
   listed: ListedMessage,
@@ -124,17 +125,18 @@ async function readMessage(
     found.messages.push(message.value);
     return undefined;
   }
-  if (!skippedOnItem(message.reason)) return message.reason;
-  found.unreadable.push(listed.id);
-  return undefined;
+  if (message.kind === "refused" || message.reason === "unreadable reply") {
+    found.unreadable.push(listed.id);
+    return undefined;
+  }
+  return message.reason;
 }
 
 function listedIn(
   conversation: Conversation,
   shown: Conversation,
 ): readonly ListedMessage[] {
-  if (conversation.whole || conversation === shown)
-    return conversation.messages;
+  if (conversation === shown) return conversation.messages;
   const ids = new Set(conversation.messages.map(({ id }) => id));
   return [
     ...conversation.messages,
@@ -151,7 +153,7 @@ async function readConversation(
     ? ({ kind: "fetched", value: shown } as const)
     : await twice(() => mail.conversation(shown.id));
   if (reply.kind === "gone") return undefined;
-  if (reply.kind === "failed" && !skippedOnItem(reply.reason))
+  if (reply.kind === "failed" && reply.reason !== "unreadable reply")
     return reply.reason;
   const conversation = reply.kind === "fetched" ? reply.value : shown;
   if (!conversation.whole) found.shortConversations += 1;

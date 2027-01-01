@@ -42,25 +42,25 @@ function signIn(cause: string): Answer {
   };
 }
 
-const failures: readonly (readonly [Reason | "gone", RegExp])[] = [
+type Failure = Reason | "gone" | "item permission";
+
+const failures: readonly (readonly [Failure, RegExp])[] = [
   [
     "limit reached",
-    /\b429\b|rate.?limit|quota|resource.?exhausted|too many requests/i,
+    /\b429\b|rate.?limit|daily.?limit.?exceeded|quota|resource.?exhausted|too many requests/i,
   ],
   ["signed out", signedOutShape],
   ["signed out", /invalid.?grant|unauthenticated|\b401\b|invalid token/i],
-  [
-    "permission missing",
-    /insufficient authentication scopes|permission.?denied|\b403\b/i,
-  ],
+  ["permission missing", /insufficient authentication scopes/i],
+  ["item permission", /permission.?denied|\b403\b/i],
   [
     "could not reach Google",
-    /no such host|connection|network|timed? ?out|deadline.?exceeded|unavailable|\b50[234]\b/i,
+    /no such host|connection|network|timed? ?out|deadline.?exceeded|unavailable|internal server error|backend.?error|\b50[0234]\b/i,
   ],
   ["gone", /requested entity was not found|\bNOT_FOUND\b/i],
 ];
 
-function failureOf(reply: Reply): Reason | "gone" {
+function failureOf(reply: Reply): Failure {
   if (reply.kind === "unanswered") return reply.reason;
   if (reply.exitCode === 0) return "unreadable reply";
   if (approvalIn(reply.said)) return "approval asked";
@@ -70,8 +70,11 @@ function failureOf(reply: Reply): Reason | "gone" {
   );
 }
 
-const reasonOf = (failure: Reason | "gone"): Reason =>
-  failure === "gone" ? "unreadable reply" : failure;
+const reasonOf = (failure: Failure): Reason => {
+  if (failure === "gone") return "unreadable reply";
+  if (failure === "item permission") return "permission missing";
+  return failure;
+};
 
 type Login =
   | { readonly kind: "ready"; readonly widerAccess: boolean }
@@ -198,6 +201,14 @@ export type Conversation = {
 
 const shownInSearch = 5;
 
+function wholeNumberIn(value: unknown): number | undefined {
+  if (typeof value === "number")
+    return Number.isSafeInteger(value) && value >= 0 ? value : undefined;
+  if (typeof value !== "string" || !/^\d+$/.test(value)) return undefined;
+  const parsed = Number(value);
+  return Number.isSafeInteger(parsed) ? parsed : undefined;
+}
+
 function conversationIn(
   value: unknown,
   shownAtMost: number,
@@ -205,11 +216,12 @@ function conversationIn(
   const id = textAt(value, "id");
   const messages = listAt(value, "messages", listedMessageIn);
   if (!id || messages === undefined) return undefined;
-  const count = readAt(value, "messageCount");
+  const rawCount = readAt(value, "messageCount");
+  const count = wholeNumberIn(rawCount);
   const whole =
-    typeof count === "number"
-      ? messages.length >= count
-      : messages.length > 0 && messages.length < shownAtMost;
+    rawCount === undefined
+      ? messages.length > 0 && messages.length < shownAtMost
+      : count !== undefined && messages.length >= count;
   return { id, messages, whole };
 }
 
@@ -229,6 +241,8 @@ const pageKeys = new Set([
 function searchPageIn(value: unknown): SearchPage | undefined {
   if (typeof value !== "object" || value === null || Array.isArray(value))
     return undefined;
+  const error = readAt(value, "error");
+  if (error !== undefined && error !== null) return undefined;
   const keys = Object.keys(value);
   if (keys.length > 0 && !keys.some((key) => pageKeys.has(key)))
     return undefined;
@@ -239,10 +253,7 @@ function searchPageIn(value: unknown): SearchPage | undefined {
   const held = listAt(
     readAt(value, "omittedContent"),
     "omittedReasonCounts",
-    (entry) => {
-      const count = readAt(entry, "omittedCount");
-      return typeof count === "number" ? count : undefined;
-    },
+    (entry) => wholeNumberIn(readAt(entry, "omittedCount")),
   );
   if (
     conversations === undefined ||
@@ -310,6 +321,8 @@ export type MailReply<T> =
   | { readonly kind: "gone" }
   | { readonly kind: "failed"; readonly reason: Reason };
 
+type ItemReply<T> = MailReply<T> | { readonly kind: "refused" };
+
 const dayMilliseconds = 86_400_000;
 
 export function mailReader(gwscli: Program, signal: AbortSignal) {
@@ -319,7 +332,7 @@ export function mailReader(gwscli: Program, signal: AbortSignal) {
       ...string[],
     ],
     read: (value: unknown) => T | undefined,
-  ): Promise<MailReply<T>> {
+  ): Promise<ItemReply<T>> {
     if (signal.aborted) return { kind: "failed", reason: "stopped" };
     const reply = await gwscli("gmail", command, ...options);
     const value =
@@ -328,9 +341,9 @@ export function mailReader(gwscli: Program, signal: AbortSignal) {
         : undefined;
     if (value !== undefined) return { kind: "fetched", value };
     const failure = failureOf(reply);
-    return failure === "gone"
-      ? { kind: "gone" }
-      : { kind: "failed", reason: failure };
+    if (failure === "gone") return { kind: "gone" };
+    if (failure === "item permission") return { kind: "refused" };
+    return { kind: "failed", reason: failure };
   }
   return {
     search: async (
@@ -341,7 +354,7 @@ export function mailReader(gwscli: Program, signal: AbortSignal) {
         .toISOString()
         .slice(0, 10)
         .replaceAll("-", "/");
-      return await ask(
+      const reply = await ask(
         [
           "search_threads",
           `--query=after:${firstDay}`,
@@ -350,13 +363,16 @@ export function mailReader(gwscli: Program, signal: AbortSignal) {
         ],
         searchPageIn,
       );
+      return reply.kind === "refused"
+        ? { kind: "failed", reason: "permission missing" }
+        : reply;
     },
-    conversation: async (id: string): Promise<MailReply<Conversation>> =>
+    conversation: async (id: string): Promise<ItemReply<Conversation>> =>
       await ask(
         ["get_thread", `--threadId=${id}`, "--messageFormat=METADATA_ONLY"],
         (value) => conversationIn(value, Number.POSITIVE_INFINITY),
       ),
-    message: async (listed: ListedMessage): Promise<MailReply<Message>> =>
+    message: async (listed: ListedMessage): Promise<ItemReply<Message>> =>
       await ask(
         [
           "get_message",
