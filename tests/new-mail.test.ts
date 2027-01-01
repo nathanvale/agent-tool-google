@@ -292,6 +292,30 @@ describe("long conversations", () => {
     expect(await readsWhole(4)).toBe(false);
     expect(await readsWhole(5)).toBe(true);
   });
+
+  test("spam and trash messages are left out of a conversation read in full", async () => {
+    const { result, calls } = await read({
+      messages: [
+        mail("m1", { conversation: "long", labels: ["INBOX"] }),
+        mail("m2", { conversation: "long", labels: ["SPAM"] }),
+        mail("m3", { conversation: "long", labels: ["TRASH"] }),
+        mail("m4", { conversation: "long", labels: ["DRAFT"] }),
+        mail("m5", { conversation: "long", labels: ["SPAM", "INBOX"] }),
+        mail("m6", { conversation: "long", labels: ["TRASH", "INBOX"] }),
+        mail("m7", { conversation: "long", labels: ["INBOX"] }),
+      ],
+    });
+    expect(calls.some((call) => call.includes("get_thread"))).toBe(true);
+    expect(result).toMatchObject({
+      kind: "read",
+      shortConversations: 0,
+      messages: [{ id: "m1" }, { id: "m7" }],
+    });
+    expect(calls.filter((call) => call.includes("get_message"))).toEqual([
+      "gmail get_message --messageId=m1 --messageFormat=PLAIN_TEXT",
+      "gmail get_message --messageId=m7 --messageFormat=PLAIN_TEXT",
+    ]);
+  });
 });
 
 describe("a read that fails", () => {

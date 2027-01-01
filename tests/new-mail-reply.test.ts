@@ -134,6 +134,154 @@ describe("listed message dates and search reply shape", () => {
       messages: [{ id: "m1" }],
     });
   });
+
+  test("a search reply with a non-null error field is unreadable even with known fields", async () => {
+    for (const error of [{ code: 500, message: "boom" }, "failed", "", false]) {
+      const { result } = await read({
+        messages: [mail("m1")],
+        answer: answerWhen("search_threads", json({ threads: [], error })),
+      });
+      expect(result).toEqual({
+        kind: "stopped early",
+        reason: "unreadable reply",
+        ...nothing,
+      });
+    }
+    const { result } = await read({
+      answer: answerWhen("search_threads", json({ threads: [], error: null })),
+    });
+    expect(result).toEqual({ kind: "read", ...nothing });
+  });
+
+  test("messageCount and omittedCount accept whole numbers or digits-only text", async () => {
+    const listed = (id: string) => ({
+      id,
+      date: after(1).toISOString(),
+      labelIds: ["INBOX"],
+    });
+    const wholeSearch = await read({
+      messages: [mail("m1"), mail("m2")],
+      answer: answerWhen(
+        "search_threads",
+        json({
+          threads: [
+            {
+              id: "t1",
+              messageCount: "2",
+              messages: [listed("m1"), listed("m2")],
+            },
+          ],
+          omittedContent: {
+            omittedReasonCounts: [
+              { reason: "SPAM", omittedCount: "2" },
+              { reason: "ENCRYPTED", omittedCount: 1 },
+            ],
+          },
+        }),
+      ),
+    });
+    expect(wholeSearch.calls.some((call) => call.includes("get_thread"))).toBe(
+      false,
+    );
+    expect(wholeSearch.result).toMatchObject({
+      kind: "read",
+      heldBack: 3,
+      shortConversations: 0,
+      messages: [{ id: "m1" }, { id: "m2" }],
+    });
+
+    for (const badCount of ["two", "-1", "1.5", 1.5, -1, "", null]) {
+      const badMessageCount = await read({
+        messages: [mail("m1")],
+        answer: (call) =>
+          call.includes("search_threads")
+            ? json({
+                threads: [
+                  {
+                    id: "t1",
+                    messageCount: badCount,
+                    messages: [listed("m1")],
+                  },
+                ],
+              })
+            : answerWhen(
+                "get_thread",
+                json({
+                  id: "t1",
+                  messageCount: badCount,
+                  messages: [listed("m1")],
+                }),
+              )(call),
+      });
+      expect(
+        badMessageCount.calls.some((call) => call.includes("get_thread")),
+      ).toBe(true);
+      expect(badMessageCount.result).toMatchObject({
+        kind: "read",
+        shortConversations: 1,
+        messages: [{ id: "m1" }],
+      });
+
+      const badOmittedCount = await read({
+        answer: answerWhen(
+          "search_threads",
+          json({
+            omittedContent: {
+              omittedReasonCounts: [{ reason: "SPAM", omittedCount: badCount }],
+            },
+          }),
+        ),
+      });
+      expect(badOmittedCount.result).toEqual({
+        kind: "stopped early",
+        reason: "unreadable reply",
+        ...nothing,
+      });
+    }
+  });
+
+  test("a whole fetched conversation still keeps search-shown messages it left out, and fetched wins on same ID", async () => {
+    const fetchedAt = after(500);
+    const listed = { id: "m1", internalDate: String(after(1).getTime()) };
+    const { result } = await read({
+      messages: [
+        mail("m1", { conversation: "long" }),
+        mail("m2", { conversation: "long" }),
+        mail("m3", { conversation: "long" }),
+      ],
+      answer: (call) =>
+        call.includes("search_threads")
+          ? json({
+              threads: [
+                {
+                  id: "long",
+                  messageCount: 3,
+                  messages: [listed, { ...listed, id: "m3" }],
+                },
+              ],
+            })
+          : answerWhen(
+              "get_thread",
+              json({
+                id: "long",
+                messageCount: 2,
+                messages: [
+                  { id: "m1", internalDate: String(fetchedAt.getTime()) },
+                  { ...listed, id: "m2" },
+                ],
+              }),
+            )(call),
+    });
+    expect(result).toMatchObject({
+      kind: "read",
+      shortConversations: 0,
+      messages: [
+        { id: "m1", receivedAt: fetchedAt },
+        { id: "m2" },
+        { id: "m3" },
+      ],
+    });
+  });
 });
 
 describe("per-message and per-conversation refusals", () => {
@@ -242,5 +390,87 @@ describe("per-message and per-conversation refusals", () => {
       reason: "could not reach Google",
       ...nothing,
     });
+  });
+
+  test("insufficient authentication scopes ends the read on one message or conversation while plain 403 skips the item", async () => {
+    const scopeError =
+      "Error 403: PERMISSION_DENIED: Request had insufficient authentication scopes.";
+    const plain403 = "Error 403: forbidden";
+
+    const onMessageScope = await read({
+      messages: [mail("bad"), mail("good")],
+      answer: answerWhen("--messageId=bad", failing(scopeError)),
+    });
+    expect(onMessageScope.result).toEqual({
+      kind: "stopped early",
+      reason: "permission missing",
+      ...nothing,
+    });
+
+    const onMessage403 = await read({
+      messages: [mail("bad"), mail("good")],
+      answer: answerWhen("--messageId=bad", failing(plain403)),
+    });
+    expect(onMessage403.result).toEqual({
+      kind: "read",
+      ...nothing,
+      unreadable: ["bad"],
+      messages: [expect.objectContaining({ id: "good" })],
+    });
+
+    const onThreadScope = await read({
+      messages: [...long(6), mail("next")],
+      answer: answerWhen("get_thread", failing(scopeError)),
+    });
+    expect(onThreadScope.result).toEqual({
+      kind: "stopped early",
+      reason: "permission missing",
+      ...nothing,
+    });
+
+    const onThread403 = await read({
+      messages: [...long(6), mail("next")],
+      answer: answerWhen("get_thread", failing(plain403)),
+    });
+    expect(onThread403.result).toMatchObject({
+      kind: "read",
+      shortConversations: 1,
+      messages: [...ids(5), "next"].map((id) => ({ id })),
+    });
+
+    for (const stderr of [scopeError, "PERMISSION_DENIED", plain403]) {
+      const onSearch = await read({
+        messages: [mail("m1")],
+        answer: answerWhen("search_threads", failing(stderr)),
+      });
+      expect(onSearch.result).toEqual({
+        kind: "stopped early",
+        reason: "permission missing",
+        ...nothing,
+      });
+    }
+  });
+
+  test("server 500 errors and daily or user rate limits end the read", async () => {
+    const cases = [
+      ["could not reach Google", "Error 500: something went wrong"],
+      ["could not reach Google", "Internal Server Error"],
+      ["could not reach Google", "backendError"],
+      ["limit reached", "Error 403: dailyLimitExceeded"],
+      ["limit reached", "Error 403: userRateLimitExceeded"],
+    ] as const;
+    for (const [reason, stderr] of cases) {
+      for (const step of ["search_threads", "--messageId=m1"] as const) {
+        const { result } = await read({
+          messages: [mail("m1"), mail("m2")],
+          answer: answerWhen(step, failing(stderr)),
+        });
+        expect(result).toEqual({
+          kind: "stopped early",
+          reason,
+          ...nothing,
+        });
+      }
+    }
   });
 });
