@@ -280,6 +280,37 @@ describe("script:send-up", () => {
     },
   );
 
+  test("5e. a send up killed outright leaves a sign-in that the next one removes", async () => {
+    const harness = createSendUpRun(roots, {
+      clasp: {
+        push: 'printf "STOP_PID=%s\\n" "$$" >&2; exec sleep 30',
+      },
+    });
+    const killed = await runInTerminal(
+      ["save-mail", harness.clientFile],
+      harness.environment,
+      {
+        onPrompt: { kind: "line", value: "yes" },
+        onSignal: {
+          pattern: /STOP_PID=(\d+)/,
+          send: (childPid, shellPid) => {
+            process.kill(shellPid, "SIGKILL");
+            process.kill(childPid, "SIGKILL");
+          },
+        },
+      },
+    );
+    expect(killed.exitCode, killed.output).not.toBe(0);
+    expect(harness.leftoverTmp()).toHaveLength(1);
+    const next = await runInTerminal(
+      ["save-mail", harness.clientFile],
+      harness.environment,
+      { onPrompt: { kind: "line", value: "no" } },
+    );
+    expect(next.output).toContain("Removed what an earlier send up left");
+    expect(harness.leftoverTmp()).toEqual([]);
+  });
+
   test("5f. unwritable state folder fails before sign-in", async () => {
     const harness = createSendUpRun(roots, { unwritableState: true });
     const result = await runInTerminal(

@@ -82,6 +82,12 @@ trap 'on_interrupt 130' INT
 trap 'on_interrupt 129' HUP
 trap 'on_interrupt 143' TERM
 
+for cut_off in "${TMPDIR:-/tmp}"/agent-tool-google.*; do
+  [ -d "$cut_off" ] && [ ! -L "$cut_off" ] && [ -O "$cut_off" ] || continue
+  rm -rf "$cut_off" || die "Could not remove a sign-in left by an earlier send up: $cut_off. Delete that folder, then try again."
+  echo "Removed what an earlier send up left when it was cut off. If you did not start it, remove its permission at https://myaccount.google.com/connections."
+done
+
 tmp_dir=$(mktemp -d "${TMPDIR:-/tmp}/agent-tool-google.XXXXXX") || die "Could not create a temporary folder."
 chmod 700 "$tmp_dir" || die "Could not restrict permissions on the temporary folder."
 
