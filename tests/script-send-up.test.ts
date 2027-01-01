@@ -1,12 +1,5 @@
 import { afterEach, describe, expect, setDefaultTimeout, test } from "bun:test";
-import {
-  mkdirSync,
-  writeFileSync,
-  chmodSync,
-  existsSync,
-  readFileSync,
-  rmSync,
-} from "node:fs";
+import { chmodSync, existsSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import {
   clientSecret,
@@ -287,7 +280,7 @@ describe("script:send-up", () => {
     },
   );
 
-  test("5e. a send up killed outright leaves a sign-in that the next one removes", async () => {
+  test("5e. a sign-in left by a killed send up stops the next one, which names the folder and deletes nothing", async () => {
     const harness = createSendUpRun(roots, {
       clasp: {
         push: 'printf "STOP_PID=%s\\n" "$$" >&2; exec sleep 30',
@@ -308,61 +301,19 @@ describe("script:send-up", () => {
       },
     );
     expect(killed.exitCode, killed.output).not.toBe(0);
-    expect(harness.leftoverTmp()).toHaveLength(1);
+    const left = harness.leftoverTmp();
+    expect(left).toHaveLength(1);
+    const callsBefore = harness.calls().length;
     const next = await runInTerminal(
       ["save-mail", harness.clientFile],
       harness.environment,
-      { onPrompt: { kind: "line", value: "no" } },
+      { onPrompt: { kind: "line", value: "yes" } },
     );
-    expect(next.output).toContain("Removed what an earlier send up left");
-    expect(harness.leftoverTmp()).toEqual([]);
-  });
-
-  test("5g. a send up leaves alone a folder in use, one it did not make, and one with no readable owner", async () => {
-    const harness = createSendUpRun(roots, {
-      clasp: {
-        push: 'printf "STOP_PID=%s\\n" "$$" >&2; exec sleep 30',
-      },
-    });
-    const { TMPDIR: temporary = "" } = harness.environment;
-    const notMade = join(temporary, "agent-tool-google.notmade");
-    const noOwner = join(temporary, "agent-tool-google.noowner");
-    mkdirSync(notMade);
-    mkdirSync(noOwner);
-    writeFileSync(join(noOwner, "send-up.pid"), "not a number\n");
-    const second = Promise.withResolvers<{
-      readonly output: string;
-      readonly left: readonly string[];
-    }>();
-    const first = await runInTerminal(
-      ["save-mail", harness.clientFile],
-      harness.environment,
-      {
-        onPrompt: { kind: "line", value: "yes" },
-        onSignal: {
-          pattern: /STOP_PID=(\d+)/,
-          send: (childPid) => {
-            void runInTerminal(
-              ["save-mail", harness.clientFile],
-              harness.environment,
-              { onPrompt: { kind: "line", value: "no" } },
-            ).then(({ output }) => {
-              second.resolve({ output, left: harness.leftoverTmp() });
-              process.kill(childPid, "SIGKILL");
-            }, second.reject);
-          },
-        },
-      },
-    );
-    const { output, left } = await second.promise;
-    expect(output).toContain("Cancelled. Nothing was sent.");
-    expect(output).not.toContain("Removed what an earlier send up left");
-    expect(left).toHaveLength(3);
-    expect(first.exitCode, first.output).toBe(1);
-    expect(harness.leftoverTmp().toSorted()).toEqual([
-      "agent-tool-google.noowner",
-      "agent-tool-google.notmade",
-    ]);
+    expect(next.exitCode, next.output).toBe(1);
+    expect(next.output).toContain(String(left[0]));
+    expect(next.output).toContain("Nothing was sent.");
+    expect(harness.calls()).toHaveLength(callsBefore);
+    expect(harness.leftoverTmp()).toEqual(left);
   });
 
   test("5f. unwritable state folder fails before sign-in", async () => {

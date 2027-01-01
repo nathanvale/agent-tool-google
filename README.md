@@ -79,7 +79,7 @@ Only the account's owner sends a Google script up, by hand in a terminal. Agents
 
 The one real lock is the owner's own browser sign-in, made fresh for each send up. An agent that ignored this page could imitate the terminal and the typed `yes`, and could read the client file, so none of those is a lock. Never approve a Google sign-in you did not start.
 
-The command removes the sign-in from the computer when it finishes, fails or is stopped. If it is force-killed or the power goes, the sign-in stays in the temporary folder until the next send up clears it. In that case, remove the permission at `https://myaccount.google.com/connections`.
+The command removes the sign-in from the computer when it finishes, fails or is stopped. If it is force-killed or the power goes, the sign-in stays in the temporary folder. Remove the permission at `https://myaccount.google.com/connections`; the next send up stops and names the folder to delete.
 
 To send **Save mail** up and switch it on:
 
