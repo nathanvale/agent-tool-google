@@ -57,3 +57,13 @@ PATH="$PATH:$HOME/.local/bin"
 export PATH
 bun run --silent start script check "$@" || exit 1
 '''
+
+[tasks."script:send-up"]
+description = "Send a Google script up to your Google account (owner only)"
+raw_args = true
+run = '''
+#!/bin/sh
+PATH="$PATH:$HOME/.local/bin"
+export PATH
+exec sh scripts/script-send-up.sh "$@"
+'''

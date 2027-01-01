@@ -18,6 +18,10 @@ The Google account both tools must be signed in to, as `account.toml` names it.
 What the Google check says about one tool: works, not installed, sign in again,
 or stopped.
 
+**clasp**:
+Google's Apps Script command-line tool, pinned in `.config/clasp/` and installed
+only when the owner runs Send up.
+
 **Client file**:
 The Google OAuth Desktop app credentials JSON file that the account owner keeps
 outside any repository and passes to Send up.

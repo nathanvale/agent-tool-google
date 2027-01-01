@@ -75,7 +75,16 @@ Small scripts that run inside your own Google Apps Script account with no AI in 
 
 Run `mise run script:check save-mail` to run the built `Code.js` on made-up services and list every access it asks for, marking with `CAREFUL` any access that can send, change, delete or share.
 
-It can't be switched on yet: pushing the script to Google and turning on its hourly trigger come next.
+Only the account's owner sends a Google script up, by hand in a terminal. Agents never run `mise run script:send-up`.
+
+To send **Save mail** up and switch it on:
+
+1. Turn on the Apps Script API at `https://script.google.com/home/usersettings` and in your Google Cloud project.
+2. In that Cloud project, make a second OAuth client of type **Desktop app**, not marked for an AI agent, and download its client file. The client file is a secret: keep it outside any repository.
+3. Copy `save-mail.example.toml` to `<settings folder>/scripts/save-mail.toml` and fill in `search`, `folder` and `days`.
+4. Run `mise run script:check save-mail` and check what it prints.
+5. Run `mise run script:send-up save-mail <client file>`, read the accesses and settings it prints, type `yes`, and sign in through the browser. It saves the script ID under `<state folder>/scripts/save-mail.json` (`AGENT_TOOL_GOOGLE_STATE_HOME` or `agent-tool-google` inside `XDG_STATE_HOME`) and signs out when done.
+6. Open the script address it prints, run `saveMail` once and allow the two accesses, then open **Triggers**, click **Add Trigger**, and choose `saveMail`, time-driven, every hour.
 
 Contributors: `mise exec -- bun run start --help` lists the commands; run `mise exec -- bun run check` before you push.
 
