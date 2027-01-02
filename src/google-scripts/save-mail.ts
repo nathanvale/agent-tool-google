@@ -298,6 +298,8 @@ function saveOneMessage(
   );
   if (receivedAtMs < cutoffMs) return "skipped-old";
   const bytes = rawMessageBytes(Reflect.get(obj, "raw"), run.utilities);
+  if (bytes.length === 0)
+    throw new Error("Save mail failed at get-message: empty raw payload.");
   const blob = run.utilities.newBlob(
     bytes,
     "message/rfc822",
