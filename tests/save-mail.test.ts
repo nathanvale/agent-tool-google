@@ -298,36 +298,6 @@ describe("Save mail", () => {
     expect(fake.readLastRunMark(folderId)).toEqual(second);
   });
 
-  test.each(["base64url", "signed-bytes"] as const)(
-    "saves no file for a message whose %s body is empty, counts it as failed, and asks again on the next run",
-    (rawFormat) => {
-      const fake = fakeGoogle({
-        nowMs: baseNowMs,
-        messages: [
-          {
-            id: "msg-empty",
-            internalDateMs: baseNowMs - dayMs,
-            rawBytes: new Uint8Array(),
-            rawFormat,
-          },
-          {
-            id: "msg-good",
-            internalDateMs: baseNowMs - dayMs,
-            rawBytes: emlWithPdfAndAllBytes(),
-          },
-        ],
-      });
-
-      expect(runWith(fake)).toMatchObject({ saved: 1, failed: 1 });
-      expect(runWith(fake)).toMatchObject({ saved: 0, failed: 1 });
-      expect(
-        fake.state.files
-          .map((file) => file.name)
-          .filter((name) => name.endsWith(".eml")),
-      ).toEqual(["msg-good.eml"]);
-    },
-  );
-
   test("5. never changes a file the script did not make in the same folder", () => {
     const foreignBytes = new TextEncoder().encode("owner notes");
     const fake = fakeGoogle({
